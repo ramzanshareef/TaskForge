@@ -1,0 +1,4823 @@
+openapi: "3.0.3"
+info:
+  title: "TaskForge API"
+  version: "1.1.0"
+  description: "Team project and task tracker. REST + SignalR (/hubs/board). Errors use RFC 7807 Problem Details. Optimistic concurrency via 'version'. See TaskForge-API-Spec.pdf for conventions, permissions and MongoDB design."
+servers:
+  - url: "https://localhost:5001/api/v1"
+    description: "Local development"
+security:
+  - bearerAuth: []
+tags:
+  - name: "Auth"
+    description: "Public endpoints except logout. Access token = JWT (15 min). Refresh token = opaque random string (7 days), sent as HttpOnly, Secure, SameSite=Strict cookie 'tf_refresh' and rotated on every use. Reuse of an old refresh token revokes the whole token family."
+  - name: "Current user (/me)"
+    description: "Everything about the signed-in user."
+  - name: "Users (directory)"
+    description: "Used by the assignee picker and invite form. Only returns users who share a project with you (admins see everyone)."
+  - name: "Admin"
+    description: "Requires global role Admin. Powers the admin console: users, projects, audit log, background jobs, system health and platform settings. Every write here is recorded in the audit log."
+  - name: "Projects"
+    description: "A project owns columns, labels, members and tasks. Project key (2-5 capital letters) prefixes task keys (WEB-12). Archived projects are read only."
+  - name: "Members and invitations"
+    description: "Project roles: Owner (1 per project), Manager, Member, Viewer."
+  - name: "Columns"
+    description: "Board columns. 1-12 per project. isDone=true means moving a task there sets completedAt; moving out clears it."
+  - name: "Labels"
+    description: "Per project, unique name (case-insensitive), max 30 per project."
+  - name: "Board and tasks"
+    description: "A task has a human key (WEB-12), belongs to exactly one project and column, and uses optimistic concurrency via 'version'. Position is a double (fractional indexing) so a move updates one document."
+  - name: "Checklist (embedded in task)"
+    description: "Max 50 items per task, text max 200 chars. All calls change the task, so each bumps task.version."
+  - name: "Comments"
+    description: "Separate collection (can grow large). @mentions are parsed server side from members' display names or sent explicitly in mentionIds."
+  - name: "Attachments"
+    description: "Files stored in MongoDB GridFS (bucket 'attachments'), metadata in 'attachments' collection. Max 10 MB per file, 20 per task. Allowed types: png, jpg, gif, pdf, txt, md, csv, docx, xlsx, pptx, zip. Content type is sniffed server side; file name sanitised."
+  - name: "Notifications"
+    description: "Created by the API and by the background due-date job. Pushed live via SignalR (NotificationReceived)."
+  - name: "Dashboard (aggregations)"
+    description: "All computed with MongoDB aggregation pipelines and cached 60 s (invalidated on task changes). Member access."
+  - name: "Operations"
+    description: ""
+paths:
+  "/auth/register":
+    post:
+      tags:
+        - "Auth"
+      summary: "Create an account and send a verification email."
+      description: "Access: Public. Rate limit: 5/min/IP"
+      operationId: "postAuthRegister"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              displayName: "Alex Morgan"
+              email: "alex@example.com"
+              password: "Passw0rd!"
+      responses:
+        "201":
+          description: "201 Created + Location: /me"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "Created + Location: /me\n{ \"id\": \"665f...\", \"displayName\": \"Alex Morgan\", \"email\": \"alex@example.com\", \"emailVerified\": false }"
+        "400":
+          description: "400 validation, 409 EMAIL_TAKEN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400 validation, 409 EMAIL_TAKEN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/auth/login":
+    post:
+      tags:
+        - "Auth"
+      summary: "Sign in. Sets refresh cookie, returns access token."
+      description: "Access: Public. Rate limit: 5/min/IP, lockout 15 min after 5 failures per account"
+      operationId: "postAuthLogin"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              email: "alex@example.com"
+              password: "Passw0rd!"
+              rememberMe: true
+      responses:
+        "200":
+          description: "200 { \"accessToken\": \"eyJ...\", \"expiresIn\": 900, \"tokenType\": \"Bearer\", \"user\": <User> }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ \"accessToken\": \"eyJ...\", \"expiresIn\": 900, \"tokenType\": \"Bearer\", \"user\": <User> }"
+        "400":
+          description: "400, 401 INVALID_CREDENTIALS (same message for unknown email and wrong password), 403 ACCOUNT_DEACTIVATED, 423 ACCOUNT_LOCKED, 429"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "400, 401 INVALID_CREDENTIALS (same message for unknown email and wrong password), 403 ACCOUNT_DEACTIVATED, 423 ACCOUNT_LOCKED, 429"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 401 INVALID_CREDENTIALS (same message for unknown email and wrong password), 403 ACCOUNT_DEACTIVATED, 423 ACCOUNT_LOCKED, 429"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "423":
+          description: "400, 401 INVALID_CREDENTIALS (same message for unknown email and wrong password), 403 ACCOUNT_DEACTIVATED, 423 ACCOUNT_LOCKED, 429"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "429":
+          description: "400, 401 INVALID_CREDENTIALS (same message for unknown email and wrong password), 403 ACCOUNT_DEACTIVATED, 423 ACCOUNT_LOCKED, 429"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/auth/refresh":
+    post:
+      tags:
+        - "Auth"
+      summary: "Exchange refresh cookie for a new access token (rotates refresh cookie)."
+      description: "Access: Cookie tf_refresh"
+      operationId: "postAuthRefresh"
+      responses:
+        "200":
+          description: "200 { \"accessToken\": \"eyJ...\", \"expiresIn\": 900 }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ \"accessToken\": \"eyJ...\", \"expiresIn\": 900 }"
+        "401":
+          description: "401 REFRESH_INVALID | REFRESH_EXPIRED | REFRESH_REUSED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/auth/logout":
+    post:
+      tags:
+        - "Auth"
+      summary: "Revoke the current refresh token and clear the cookie."
+      description: "Access: Bearer"
+      operationId: "postAuthLogout"
+      responses:
+        "204":
+          description: "204"
+        "401":
+          description: "401"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/auth/logout-all":
+    post:
+      tags:
+        - "Auth"
+      summary: "Revoke every refresh token of the user."
+      description: "Access: Bearer"
+      operationId: "postAuthLogoutAll"
+      responses:
+        "204":
+          description: "204"
+        "401":
+          description: "401"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/auth/verify-email":
+    post:
+      tags:
+        - "Auth"
+      summary: "Confirm email address using the token from the email."
+      description: "Access: Public"
+      operationId: "postAuthVerifyEmail"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              token: "..."
+      responses:
+        "204":
+          description: "204"
+        "400":
+          description: "400 TOKEN_INVALID | TOKEN_EXPIRED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/auth/resend-verification":
+    post:
+      tags:
+        - "Auth"
+      summary: "Resend verification email."
+      description: "Access: Bearer. 3/hour"
+      operationId: "postAuthResendVerification"
+      responses:
+        "202":
+          description: "202"
+        "429":
+          description: "429"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/auth/forgot-password":
+    post:
+      tags:
+        - "Auth"
+      summary: "Start password reset. Always 202 to avoid email enumeration."
+      description: "Access: Public. 3/hour/IP"
+      operationId: "postAuthForgotPassword"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              email: "alex@example.com"
+      responses:
+        "202":
+          description: "202"
+        "400":
+          description: "400, 429"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "429":
+          description: "400, 429"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/auth/reset-password":
+    post:
+      tags:
+        - "Auth"
+      summary: "Finish password reset (token valid 30 min, single use). Revokes all sessions."
+      description: "Access: Public"
+      operationId: "postAuthResetPassword"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              token: "..."
+              newPassword: "NewPassw0rd!"
+      responses:
+        "204":
+          description: "204"
+        "400":
+          description: "400 TOKEN_INVALID | TOKEN_EXPIRED | validation"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me":
+    get:
+      tags:
+        - "Current user (/me)"
+      summary: "Current user profile."
+      description: "Access: Bearer"
+      operationId: "getMe"
+      responses:
+        "200":
+          description: "200 <User>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/User"
+        "401":
+          description: "401"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    put:
+      tags:
+        - "Current user (/me)"
+      summary: "Update profile and preferences."
+      description: "Access: Bearer"
+      operationId: "putMe"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              displayName: "Alex M."
+              preferences:
+                theme: "dark"
+                timeZone: "Asia/Kolkata"
+                language: "en"
+      responses:
+        "200":
+          description: "200 <User>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/User"
+        "400":
+          description: "400"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    delete:
+      tags:
+        - "Current user (/me)"
+      summary: "Deactivate account (soft). Body must contain password."
+      description: "Access: Bearer"
+      operationId: "deleteMe"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              password: "..."
+      responses:
+        "204":
+          description: "204"
+        "401":
+          description: "401, 409 OWNS_PROJECTS (transfer or delete them first)"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "401, 409 OWNS_PROJECTS (transfer or delete them first)"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/password":
+    put:
+      tags:
+        - "Current user (/me)"
+      summary: "Change password; revokes all other sessions."
+      description: "Access: Bearer"
+      operationId: "putMePassword"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              currentPassword: "..."
+              newPassword: "..."
+      responses:
+        "204":
+          description: "204"
+        "400":
+          description: "400, 401 WRONG_PASSWORD"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "400, 401 WRONG_PASSWORD"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/avatar":
+    post:
+      tags:
+        - "Current user (/me)"
+      summary: "Upload avatar (multipart field 'file'; png/jpg, max 2 MB, resized to 256px)."
+      description: "Access: Bearer"
+      operationId: "postMeAvatar"
+      requestBody:
+        required: true
+        content:
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                file:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "file"
+      responses:
+        "200":
+          description: "200 { \"avatarUrl\": \"/api/v1/users/{id}/avatar\" }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ \"avatarUrl\": \"/api/v1/users/{id}/avatar\" }"
+        "400":
+          description: "400, 413, 415"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "413":
+          description: "400, 413, 415"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "415":
+          description: "400, 413, 415"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    delete:
+      tags:
+        - "Current user (/me)"
+      summary: "Remove avatar."
+      description: "Access: Bearer"
+      operationId: "deleteMeAvatar"
+      responses:
+        "204":
+          description: "204"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/sessions":
+    get:
+      tags:
+        - "Current user (/me)"
+      summary: "List active refresh-token sessions."
+      description: "Access: Bearer"
+      operationId: "getMeSessions"
+      responses:
+        "200":
+          description: "200 [ { \"id\", \"userAgent\", \"ipAddress\", \"createdAt\", \"lastUsedAt\", \"isCurrent\" } ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  type: "object"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/sessions/{sessionId}":
+    delete:
+      tags:
+        - "Current user (/me)"
+      summary: "Revoke one session."
+      description: "Access: Bearer"
+      operationId: "deleteMeSessionsSessionId"
+      parameters:
+        - name: "sessionId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "404":
+          description: "404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/notification-preferences":
+    get:
+      tags:
+        - "Current user (/me)"
+      summary: "Per-type channel settings."
+      description: "Access: Bearer"
+      operationId: "getMeNotificationPreferences"
+      responses:
+        "200":
+          description: "200 { \"TaskAssigned\": { \"inApp\": true, \"email\": false }, \"Mentioned\": {...}, \"CommentOnMyTask\": {...}, \"DueSoon\": {...}, \"Overdue\": {...}, \"ProjectInvitation\": {...} }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ \"TaskAssigned\": { \"inApp\": true, \"email\": false }, \"Mentioned\": {...}, \"CommentOnMyTask\": {...}, \"DueSoon\": {...}, \"Overdue\": {...}, \"ProjectInvitation\": {...} }"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    put:
+      tags:
+        - "Current user (/me)"
+      summary: "Replace preferences."
+      description: "Access: Bearer"
+      operationId: "putMeNotificationPreferences"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              TaskAssigned:
+                inApp: true
+                email: false
+              Mentioned:
+                inApp: true
+                email: false
+              CommentOnMyTask:
+                inApp: true
+                email: false
+              DueSoon:
+                inApp: true
+                email: true
+              Overdue:
+                inApp: true
+                email: true
+              ProjectInvitation:
+                inApp: true
+                email: false
+      responses:
+        "200":
+          description: "200"
+        "400":
+          description: "400"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/invitations":
+    get:
+      tags:
+        - "Current user (/me)"
+      summary: "Pending project invitations for my email."
+      description: "Access: Bearer"
+      operationId: "getMeInvitations"
+      responses:
+        "200":
+          description: "200 [ <Invitation> ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/Invitation"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/tasks":
+    get:
+      tags:
+        - "Current user (/me)"
+      summary: "Tasks assigned to me across projects."
+      description: "Access: Bearer. Query: status=open|done|all (default open), groupBy=none|due, projectId, sort, page, pageSize"
+      operationId: "getMeTasks"
+      parameters:
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "groupBy"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "projectId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        - name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <TaskSummary> (+ projectName, projectKey)"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  - "$ref": "#/components/schemas/PagedResult"
+                  - type: "object"
+                    properties:
+                      items:
+                        type: "array"
+                        items:
+                          "$ref": "#/components/schemas/TaskSummary"
+        "400":
+          description: "400"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/dashboard":
+    get:
+      tags:
+        - "Current user (/me)"
+      summary: "Personal counts: assigned, overdue, due this week, completed last 7 days."
+      description: "Access: Bearer"
+      operationId: "getMeDashboard"
+      responses:
+        "200":
+          description: "200 { \"assigned\": 9, \"overdue\": 2, \"dueThisWeek\": 4, \"completedLast7Days\": 5 }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ \"assigned\": 9, \"overdue\": 2, \"dueThisWeek\": 4, \"completedLast7Days\": 5 }"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/users":
+    get:
+      tags:
+        - "Users (directory)"
+      summary: "Search users."
+      description: "Access: Bearer. Query: search (min 2 chars), projectId, page, pageSize (max 20)"
+      operationId: "getUsers"
+      parameters:
+        - name: "search"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "projectId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        - name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <UserSummary>"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  - "$ref": "#/components/schemas/PagedResult"
+                  - type: "object"
+                    properties:
+                      items:
+                        type: "array"
+                        items:
+                          "$ref": "#/components/schemas/UserSummary"
+        "400":
+          description: "400"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/users/{userId}":
+    get:
+      tags:
+        - "Users (directory)"
+      summary: "Get a user summary."
+      description: "Access: Bearer"
+      operationId: "getUsersUserId"
+      parameters:
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 <UserSummary>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/UserSummary"
+        "404":
+          description: "404 (also when no shared project)"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/users/{userId}/avatar":
+    get:
+      tags:
+        - "Users (directory)"
+      summary: "Avatar image (cache 1h, ETag)."
+      description: "Access: Bearer"
+      operationId: "getUsersUserIdAvatar"
+      parameters:
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 image/png|jpeg"
+          content:
+            "application/octet-stream":
+              schema:
+                type: "string"
+                format: "binary"
+        "404":
+          description: "404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/admin/users":
+    get:
+      tags:
+        - "Admin"
+      summary: "List all users."
+      description: "Access: Admin. Query: search, role=User|Admin, isActive, sort, page, pageSize"
+      operationId: "getAdminUsers"
+      parameters:
+        - name: "search"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "role"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "isActive"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        - name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <AdminUser>"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  - "$ref": "#/components/schemas/PagedResult"
+                  - type: "object"
+                    properties:
+                      items:
+                        type: "array"
+                        items:
+                          "$ref": "#/components/schemas/AdminUser"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/admin/users/{userId}/role":
+    patch:
+      tags:
+        - "Admin"
+      summary: "Change global role. Cannot change own role."
+      description: "Access: Admin"
+      operationId: "patchAdminUsersUserIdRole"
+      parameters:
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              role: "Admin"
+      responses:
+        "200":
+          description: "200 <AdminUser>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminUser"
+        "400":
+          description: "400, 403, 404, 409 LAST_ADMIN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403, 404, 409 LAST_ADMIN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400, 403, 404, 409 LAST_ADMIN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 403, 404, 409 LAST_ADMIN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/admin/users/{userId}/status":
+    patch:
+      tags:
+        - "Admin"
+      summary: "Activate or deactivate. Deactivating revokes sessions."
+      description: "Access: Admin"
+      operationId: "patchAdminUsersUserIdStatus"
+      parameters:
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              isActive: false
+      responses:
+        "200":
+          description: "200 <AdminUser>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminUser"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/admin/stats":
+    get:
+      tags:
+        - "Admin"
+      summary: "System totals."
+      description: "Access: Admin"
+      operationId: "getAdminStats"
+      responses:
+        "200":
+          description: "200 { \"users\": 4, \"activeUsers\": 3, \"projects\": 3, \"tasks\": 9, \"comments\": 12 }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ \"users\": 4, \"activeUsers\": 3, \"projects\": 3, \"tasks\": 9, \"comments\": 12 }"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/admin/users/{userId}/revoke-sessions":
+    post:
+      tags:
+        - "Admin"
+      summary: "Revoke every refresh-token family of a user (signs them out everywhere). Written to the audit log."
+      description: "Access: Admin"
+      operationId: "postAdminUsersUserIdRevokeSessions"
+      parameters:
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/admin/users/{userId}/send-password-reset":
+    post:
+      tags:
+        - "Admin"
+      summary: "Email the user a password reset link (same flow as forgot-password, triggered by an admin)."
+      description: "Access: Admin"
+      operationId: "postAdminUsersUserIdSendPasswordReset"
+      parameters:
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "202":
+          description: "202"
+        "403":
+          description: "403, 404, 409 ACCOUNT_DEACTIVATED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404, 409 ACCOUNT_DEACTIVATED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "403, 404, 409 ACCOUNT_DEACTIVATED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/admin/projects":
+    get:
+      tags:
+        - "Admin"
+      summary: "Every project in the organization with owner and counts, including archived."
+      description: "Access: Admin. Query: search, status=active|archived, sort (name|-createdAt|-taskCount), page, pageSize"
+      operationId: "getAdminProjects"
+      parameters:
+        - name: "search"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        - name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <AdminProject>"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  - "$ref": "#/components/schemas/PagedResult"
+                  - type: "object"
+                    properties:
+                      items:
+                        type: "array"
+                        items:
+                          "$ref": "#/components/schemas/AdminProject"
+        "400":
+          description: "400, 403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/admin/audit-log":
+    get:
+      tags:
+        - "Admin"
+      summary: "Append-only audit trail of security and data events, newest first."
+      description: "Access: Admin. Query: actorId, event, result=ok|warn|bad, from, to, search, page, pageSize"
+      operationId: "getAdminAuditLog"
+      parameters:
+        - name: "actorId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "event"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "result"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "from"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date-time"
+        - name: "to"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date-time"
+        - name: "search"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        - name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <AuditEntry>"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  - "$ref": "#/components/schemas/PagedResult"
+                  - type: "object"
+                    properties:
+                      items:
+                        type: "array"
+                        items:
+                          "$ref": "#/components/schemas/AuditEntry"
+        "400":
+          description: "400, 403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/admin/jobs":
+    get:
+      tags:
+        - "Admin"
+      summary: "State of every background job (hosted service)."
+      description: "Access: Admin"
+      operationId: "getAdminJobs"
+      responses:
+        "200":
+          description: "200 [ <JobStatus> ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/JobStatus"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/admin/jobs/{jobName}/run":
+    post:
+      tags:
+        - "Admin"
+      summary: "Ask a job to run now. The request is queued on a Channel<T> and picked up by the hosted service."
+      description: "Access: Admin"
+      operationId: "postAdminJobsJobNameRun"
+      parameters:
+        - name: "jobName"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "202":
+          description: "202 Accepted"
+        "403":
+          description: "403, 404 unknown job, 409 ALREADY_RUNNING"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404 unknown job, 409 ALREADY_RUNNING"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "403, 404 unknown job, 409 ALREADY_RUNNING"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/admin/health":
+    get:
+      tags:
+        - "Admin"
+      summary: "Detailed health report: API, MongoDB, SignalR, GridFS storage, SMTP, background services, plus service levels. Built from ASP.NET Core health checks."
+      description: "Access: Admin"
+      operationId: "getAdminHealth"
+      responses:
+        "200":
+          description: "200 <HealthReport>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/HealthReport"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/admin/settings":
+    get:
+      tags:
+        - "Admin"
+      summary: "Platform settings (registration, password policy, lockout, token lifetimes, limits)."
+      description: "Access: Admin"
+      operationId: "getAdminSettings"
+      responses:
+        "200":
+          description: "200 <PlatformSettings>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PlatformSettings"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    put:
+      tags:
+        - "Admin"
+      summary: "Replace platform settings. Takes effect without restart (IOptionsMonitor). Writes a settings.updated audit entry."
+      description: "Access: Admin"
+      operationId: "putAdminSettings"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              allowRegistration: true
+              requireEmailVerification: true
+              passwordMinLength: 8
+              lockoutThreshold: 5
+              lockoutMinutes: 15
+              accessTokenMinutes: 15
+              refreshTokenDays: 7
+              maxAttachmentMb: 10
+              maxAttachmentsPerTask: 20
+              rateLimitPerMinute: 100
+      responses:
+        "200":
+          description: "200 <PlatformSettings>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PlatformSettings"
+        "400":
+          description: "400, 403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects":
+    get:
+      tags:
+        - "Projects"
+      summary: "Projects I belong to."
+      description: "Access: Bearer. Query: search, isArchived (default false), role, sort (name|-updatedAt), page, pageSize"
+      operationId: "getProjects"
+      parameters:
+        - name: "search"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "isArchived"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+        - name: "role"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        - name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <Project>"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  - "$ref": "#/components/schemas/PagedResult"
+                  - type: "object"
+                    properties:
+                      items:
+                        type: "array"
+                        items:
+                          "$ref": "#/components/schemas/Project"
+        "400":
+          description: "400"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    post:
+      tags:
+        - "Projects"
+      summary: "Create project. Creator becomes Owner. Default columns To Do, In Progress, In Review, Done (Done has isDone=true) are created."
+      description: "Access: Bearer"
+      operationId: "postProjects"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              name: "Website Redesign"
+              key: "WEB"
+              description: "..."
+              color: "#2457d6"
+      responses:
+        "201":
+          description: "201 <Project> + Location"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Project"
+        "400":
+          description: "400, 409 KEY_TAKEN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 409 KEY_TAKEN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}":
+    get:
+      tags:
+        - "Projects"
+      summary: "Project details."
+      description: "Access: Member (any role) or Admin"
+      operationId: "getProjectsProjectId"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 <Project>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Project"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    put:
+      tags:
+        - "Projects"
+      summary: "Update name, description, color. Key is immutable."
+      description: "Access: Owner, Manager"
+      operationId: "putProjectsProjectId"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              name: "..."
+              description: "..."
+              color: "#..."
+              version: 3
+      responses:
+        "200":
+          description: "200 <Project>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Project"
+        "400":
+          description: "400, 403, 404, 409 VERSION_CONFLICT"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403, 404, 409 VERSION_CONFLICT"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400, 403, 404, 409 VERSION_CONFLICT"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 403, 404, 409 VERSION_CONFLICT"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    delete:
+      tags:
+        - "Projects"
+      summary: "Permanently delete project with tasks, comments, attachments (GridFS), activity."
+      description: "Access: Owner or Admin"
+      operationId: "deleteProjectsProjectId"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/archive":
+    post:
+      tags:
+        - "Projects"
+      summary: "Make read only."
+      description: "Access: Owner"
+      operationId: "postProjectsProjectIdArchive"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 <Project>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Project"
+        "403":
+          description: "403, 409 ALREADY_ARCHIVED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "403, 409 ALREADY_ARCHIVED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/restore":
+    post:
+      tags:
+        - "Projects"
+      summary: "Undo archive."
+      description: "Access: Owner"
+      operationId: "postProjectsProjectIdRestore"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 <Project>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Project"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/activity":
+    get:
+      tags:
+        - "Projects"
+      summary: "Project activity feed (newest first)."
+      description: "Access: Member"
+      operationId: "getProjectsProjectIdActivity"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "type"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "actorId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "from"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date-time"
+        - name: "to"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date-time"
+        - name: "cursor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 { items: [<Activity>], nextCursor }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ items: [<Activity>], nextCursor }"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/members":
+    get:
+      tags:
+        - "Members and invitations"
+      summary: "List members."
+      description: "Access: Member"
+      operationId: "getProjectsProjectIdMembers"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 [ { \"user\": <UserSummary>, \"role\": \"Manager\", \"joinedAt\": \"...\" } ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/UserSummary"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/invitations":
+    post:
+      tags:
+        - "Members and invitations"
+      summary: "Invite by email. Link valid 7 days. If email has an account an in-app notification is created too."
+      description: "Access: Owner, Manager"
+      operationId: "postProjectsProjectIdInvitations"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              email: "priya@example.com"
+              role: "Member"
+      responses:
+        "201":
+          description: "201 <Invitation>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Invitation"
+        "400":
+          description: "400, 409 ALREADY_MEMBER | ALREADY_INVITED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 409 ALREADY_MEMBER | ALREADY_INVITED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    get:
+      tags:
+        - "Members and invitations"
+      summary: "Pending invitations."
+      description: "Access: Owner, Manager"
+      operationId: "getProjectsProjectIdInvitations"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 [ <Invitation> ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/Invitation"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/invitations/{invitationId}":
+    delete:
+      tags:
+        - "Members and invitations"
+      summary: "Revoke invitation."
+      description: "Access: Owner, Manager"
+      operationId: "deleteProjectsProjectIdInvitationsInvitationId"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "invitationId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "404":
+          description: "404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/invitations/{invitationId}/accept":
+    post:
+      tags:
+        - "Members and invitations"
+      summary: "Accept (must match signed-in email)."
+      description: "Access: Bearer"
+      operationId: "postInvitationsInvitationIdAccept"
+      parameters:
+        - name: "invitationId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 <Project>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Project"
+        "403":
+          description: "403, 404, 410 EXPIRED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404, 410 EXPIRED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "410":
+          description: "403, 404, 410 EXPIRED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/invitations/{invitationId}/decline":
+    post:
+      tags:
+        - "Members and invitations"
+      summary: "Decline."
+      description: "Access: Bearer"
+      operationId: "postInvitationsInvitationIdDecline"
+      parameters:
+        - name: "invitationId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "404":
+          description: "404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/members/{userId}":
+    patch:
+      tags:
+        - "Members and invitations"
+      summary: "Change role. Cannot change the Owner."
+      description: "Access: Owner, Manager (Managers cannot grant Manager)"
+      operationId: "patchProjectsProjectIdMembersUserId"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              role: "Viewer"
+      responses:
+        "200":
+          description: "200 member"
+        "400":
+          description: "400, 403, 404, 409 OWNER_ROLE_FIXED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403, 404, 409 OWNER_ROLE_FIXED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400, 403, 404, 409 OWNER_ROLE_FIXED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 403, 404, 409 OWNER_ROLE_FIXED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    delete:
+      tags:
+        - "Members and invitations"
+      summary: "Remove member; their tasks become unassigned."
+      description: "Access: Owner, Manager"
+      operationId: "deleteProjectsProjectIdMembersUserId"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "403":
+          description: "403, 404, 409 OWNER_CANNOT_BE_REMOVED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404, 409 OWNER_CANNOT_BE_REMOVED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "403, 404, 409 OWNER_CANNOT_BE_REMOVED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/leave":
+    post:
+      tags:
+        - "Members and invitations"
+      summary: "Leave project."
+      description: "Access: Manager, Member, Viewer"
+      operationId: "postProjectsProjectIdLeave"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "409":
+          description: "409 OWNER_CANNOT_LEAVE"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/transfer-ownership":
+    post:
+      tags:
+        - "Members and invitations"
+      summary: "Make another member the Owner."
+      description: "Access: Owner"
+      operationId: "postProjectsProjectIdTransferOwnership"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              userId: "..."
+      responses:
+        "200":
+          description: "200"
+        "400":
+          description: "400, 403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400, 403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/columns":
+    get:
+      tags:
+        - "Columns"
+      summary: "Ordered list."
+      description: "Access: Member"
+      operationId: "getProjectsProjectIdColumns"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 [ <Column> ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/Column"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    post:
+      tags:
+        - "Columns"
+      summary: "Add column at the end (or at 'position')."
+      description: "Access: Owner, Manager"
+      operationId: "postProjectsProjectIdColumns"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              name: "QA"
+              color: "#a24df0"
+              wipLimit: 3
+              isDone: false
+      responses:
+        "201":
+          description: "201 <Column>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Column"
+        "400":
+          description: "400, 409 COLUMN_LIMIT | NAME_TAKEN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 409 COLUMN_LIMIT | NAME_TAKEN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/columns/{columnId}":
+    put:
+      tags:
+        - "Columns"
+      summary: "Rename, WIP limit, color, isDone."
+      description: "Access: Owner, Manager"
+      operationId: "putProjectsProjectIdColumnsColumnId"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "columnId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              name: "QA"
+              color: "#a24df0"
+              wipLimit: 3
+              isDone: false
+      responses:
+        "200":
+          description: "200 <Column>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Column"
+        "400":
+          description: "400, 404, 409"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400, 404, 409"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 404, 409"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    delete:
+      tags:
+        - "Columns"
+      summary: "Delete column. Tasks move to 'moveTasksTo' (required if column has tasks)."
+      description: "Access: Owner, Manager"
+      operationId: "deleteProjectsProjectIdColumnsColumnId"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "columnId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "moveTasksTo"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "400":
+          description: "400, 409 LAST_COLUMN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 409 LAST_COLUMN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/columns/order":
+    put:
+      tags:
+        - "Columns"
+      summary: "Reorder (full list of column ids)."
+      description: "Access: Owner, Manager"
+      operationId: "putProjectsProjectIdColumnsOrder"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              columnIds:
+                - "c2"
+                - "c1"
+                - "c3"
+                - "c4"
+      responses:
+        "204":
+          description: "204"
+        "400":
+          description: "400 (ids must match exactly)"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/labels":
+    get:
+      tags:
+        - "Labels"
+      summary: "List labels."
+      description: "Access: Member"
+      operationId: "getProjectsProjectIdLabels"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 [ <Label> ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/Label"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    post:
+      tags:
+        - "Labels"
+      summary: "Create."
+      description: "Access: Owner, Manager"
+      operationId: "postProjectsProjectIdLabels"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              name: "Bug"
+              color: "#c0332b"
+      responses:
+        "201":
+          description: "201 <Label>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Label"
+        "400":
+          description: "400, 409 NAME_TAKEN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 409 NAME_TAKEN"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/labels/{labelId}":
+    put:
+      tags:
+        - "Labels"
+      summary: "Update."
+      description: "Access: Owner, Manager"
+      operationId: "putProjectsProjectIdLabelsLabelId"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "labelId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              name: "Bug"
+              color: "#c0332b"
+      responses:
+        "200":
+          description: "200 <Label>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Label"
+        "400":
+          description: "400, 404, 409"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400, 404, 409"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 404, 409"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    delete:
+      tags:
+        - "Labels"
+      summary: "Delete and remove from all tasks."
+      description: "Access: Owner, Manager"
+      operationId: "deleteProjectsProjectIdLabelsLabelId"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "labelId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "404":
+          description: "404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/board":
+    get:
+      tags:
+        - "Board and tasks"
+      summary: "One call for the whole board: columns with their cards. Supports the same filters as the task list."
+      description: "Access: Member"
+      operationId: "getProjectsProjectIdBoard"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "assigneeId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "labelId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "priority"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "search"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "overdue"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+        - name: "includeArchived"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+      responses:
+        "200":
+          description: "200 { \"project\": <Project>, \"columns\": [ { ...<Column>, \"taskCount\": 3, \"tasks\": [<TaskSummary>] } ] }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ \"project\": <Project>, \"columns\": [ { ...<Column>, \"taskCount\": 3, \"tasks\": [<TaskSummary>] } ] }"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/tasks":
+    get:
+      tags:
+        - "Board and tasks"
+      summary: "Flat searchable list."
+      description: "Access: Member"
+      operationId: "getProjectsProjectIdTasks"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "columnId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "assigneeId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "reporterId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "labelId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "priority"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "isDone"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+        - name: "dueFrom"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: "dueTo"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: "overdue"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+        - name: "search"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "includeArchived"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        - name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <TaskSummary>"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  - "$ref": "#/components/schemas/PagedResult"
+                  - type: "object"
+                    properties:
+                      items:
+                        type: "array"
+                        items:
+                          "$ref": "#/components/schemas/TaskSummary"
+        "400":
+          description: "400, 403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    post:
+      tags:
+        - "Board and tasks"
+      summary: "Create task. Key allocated atomically from project counter (findOneAndUpdate $inc). Placed at bottom of column."
+      description: "Access: Owner, Manager, Member"
+      operationId: "postProjectsProjectIdTasks"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              title: "Fix nav bug"
+              columnId: "c1"
+              description: "..."
+              priority: "high"
+              assigneeIds:
+                - "u2"
+              labelIds:
+                - "l1"
+              dueDate: "2026-12-20"
+              startDate: null
+              estimateHours: 3
+      responses:
+        "201":
+          description: "201 <Task> + Location: /tasks/{id}. Emits TaskCreated."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Task"
+        "400":
+          description: "400, 403 (Viewer or archived project), 404 column, 409 WIP_LIMIT (only if project setting enforceWip=true)"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403 (Viewer or archived project), 404 column, 409 WIP_LIMIT (only if project setting enforceWip=true)"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400, 403 (Viewer or archived project), 404 column, 409 WIP_LIMIT (only if project setting enforceWip=true)"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 403 (Viewer or archived project), 404 column, 409 WIP_LIMIT (only if project setting enforceWip=true)"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/tasks/{taskId}":
+    get:
+      tags:
+        - "Board and tasks"
+      summary: "Full task. Returns ETag: \"version\"."
+      description: "Access: Member"
+      operationId: "getTasksTaskId"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 <Task>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Task"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    put:
+      tags:
+        - "Board and tasks"
+      summary: "Replace editable fields. Version required."
+      description: "Access: Owner, Manager, Member"
+      operationId: "putTasksTaskId"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              title: "Fix nav bug"
+              description: "..."
+              priority: "high"
+              assigneeIds: []
+              labelIds: []
+              dueDate: "2026-12-20"
+              startDate: null
+              estimateHours: 3
+              version: 1
+      responses:
+        "200":
+          description: "200 <Task>. Emits TaskUpdated."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Task"
+        "400":
+          description: "400, 403, 404, 409 VERSION_CONFLICT (body includes current task)"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403, 404, 409 VERSION_CONFLICT (body includes current task)"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400, 403, 404, 409 VERSION_CONFLICT (body includes current task)"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 403, 404, 409 VERSION_CONFLICT (body includes current task)"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    patch:
+      tags:
+        - "Board and tasks"
+      summary: "Partial update (JSON merge patch). Any of: title, description, priority, assigneeIds, labelIds, dueDate, startDate, estimateHours. Version required."
+      description: "Access: Owner, Manager, Member"
+      operationId: "patchTasksTaskId"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              priority: "urgent"
+              dueDate: null
+              version: 4
+      responses:
+        "200":
+          description: "200 <Task>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Task"
+        "400":
+          description: "400, 403, 404, 409"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403, 404, 409"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400, 403, 404, 409"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 403, 404, 409"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    delete:
+      tags:
+        - "Board and tasks"
+      summary: "Permanently delete with comments and attachments."
+      description: "Access: Owner, Manager (Members only if they reported it)"
+      operationId: "deleteTasksTaskId"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204. Emits TaskDeleted."
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/tasks/{taskId}/move":
+    post:
+      tags:
+        - "Board and tasks"
+      summary: "Move to a column/position. Provide beforeTaskId or afterTaskId (or neither for bottom). Sets/clears completedAt."
+      description: "Access: Owner, Manager, Member"
+      operationId: "postTasksTaskIdMove"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              columnId: "c2"
+              afterTaskId: "t9"
+              version: 4
+      responses:
+        "200":
+          description: "200 <TaskSummary>. Emits TaskMoved."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TaskSummary"
+        "400":
+          description: "400, 403, 404, 409 VERSION_CONFLICT | WIP_LIMIT"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403, 404, 409 VERSION_CONFLICT | WIP_LIMIT"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400, 403, 404, 409 VERSION_CONFLICT | WIP_LIMIT"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 403, 404, 409 VERSION_CONFLICT | WIP_LIMIT"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/tasks/{taskId}/archive":
+    post:
+      tags:
+        - "Board and tasks"
+      summary: "Hide from board (kept in DB)."
+      description: "Access: Owner, Manager, Member"
+      operationId: "postTasksTaskIdArchive"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 <TaskSummary>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TaskSummary"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/tasks/{taskId}/restore":
+    post:
+      tags:
+        - "Board and tasks"
+      summary: "Unarchive."
+      description: "Access: Owner, Manager, Member"
+      operationId: "postTasksTaskIdRestore"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 <TaskSummary>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TaskSummary"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/tasks/{taskId}/duplicate":
+    post:
+      tags:
+        - "Board and tasks"
+      summary: "Copy with ' (copy)' title; checklist copied unchecked; comments/attachments not copied."
+      description: "Access: Owner, Manager, Member"
+      operationId: "postTasksTaskIdDuplicate"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "201":
+          description: "201 <Task>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Task"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/tasks/{taskId}/activity":
+    get:
+      tags:
+        - "Board and tasks"
+      summary: "Task history."
+      description: "Access: Member"
+      operationId: "getTasksTaskIdActivity"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "cursor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 { items: [<Activity>], nextCursor }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ items: [<Activity>], nextCursor }"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/search":
+    get:
+      tags:
+        - "Board and tasks"
+      summary: "Global search across projects I belong to (title, key, description; Mongo text index)."
+      description: "Access: Bearer"
+      operationId: "getSearch"
+      parameters:
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "projectId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        - name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <TaskSummary> (+ projectName)"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  - "$ref": "#/components/schemas/PagedResult"
+                  - type: "object"
+                    properties:
+                      items:
+                        type: "array"
+                        items:
+                          "$ref": "#/components/schemas/TaskSummary"
+        "400":
+          description: "400"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/tasks/{taskId}/checklist":
+    post:
+      tags:
+        - "Checklist (embedded in task)"
+      summary: "Add item."
+      description: "Access: Owner, Manager, Member"
+      operationId: "postTasksTaskIdChecklist"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              text: "Wireframe"
+      responses:
+        "201":
+          description: "201 <ChecklistItem>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ChecklistItem"
+        "400":
+          description: "400, 409 CHECKLIST_LIMIT"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 409 CHECKLIST_LIMIT"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/tasks/{taskId}/checklist/{itemId}":
+    patch:
+      tags:
+        - "Checklist (embedded in task)"
+      summary: "Rename or toggle."
+      description: "Access: Owner, Manager, Member"
+      operationId: "patchTasksTaskIdChecklistItemId"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "itemId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              text: "..."
+              isDone: true
+      responses:
+        "200":
+          description: "200 <ChecklistItem>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ChecklistItem"
+        "400":
+          description: "400, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    delete:
+      tags:
+        - "Checklist (embedded in task)"
+      summary: "Remove item."
+      description: "Access: Owner, Manager, Member"
+      operationId: "deleteTasksTaskIdChecklistItemId"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "itemId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "404":
+          description: "404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/tasks/{taskId}/checklist/order":
+    put:
+      tags:
+        - "Checklist (embedded in task)"
+      summary: "Reorder."
+      description: "Access: Owner, Manager, Member"
+      operationId: "putTasksTaskIdChecklistOrder"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              itemIds:
+                - "k2"
+                - "k1"
+      responses:
+        "204":
+          description: "204"
+        "400":
+          description: "400"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/tasks/{taskId}/comments":
+    get:
+      tags:
+        - "Comments"
+      summary: "List oldest first."
+      description: "Access: Member"
+      operationId: "getTasksTaskIdComments"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "cursor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 { items: [<Comment>], nextCursor }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ items: [<Comment>], nextCursor }"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    post:
+      tags:
+        - "Comments"
+      summary: "Add comment. Increments task.commentCount, notifies assignees and mentioned users."
+      description: "Access: Owner, Manager, Member"
+      operationId: "postTasksTaskIdComments"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              body: "@Priya can we get two variants?"
+              mentionIds:
+                - "u3"
+      responses:
+        "201":
+          description: "201 <Comment>. Emits CommentAdded."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Comment"
+        "400":
+          description: "400 (empty or > 5000 chars), 403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400 (empty or > 5000 chars), 403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400 (empty or > 5000 chars), 403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/comments/{commentId}":
+    put:
+      tags:
+        - "Comments"
+      summary: "Edit own comment (sets editedAt)."
+      description: "Access: Author"
+      operationId: "putCommentsCommentId"
+      parameters:
+        - name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+            example:
+              body: "..."
+      responses:
+        "200":
+          description: "200 <Comment>"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Comment"
+        "400":
+          description: "400, 403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "400, 403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    delete:
+      tags:
+        - "Comments"
+      summary: "Delete. Author, or Owner/Manager."
+      description: "Access: Author, Owner, Manager"
+      operationId: "deleteCommentsCommentId"
+      parameters:
+        - name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/tasks/{taskId}/attachments":
+    get:
+      tags:
+        - "Attachments"
+      summary: "List metadata."
+      description: "Access: Member"
+      operationId: "getTasksTaskIdAttachments"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 [ <Attachment> ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/Attachment"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+    post:
+      tags:
+        - "Attachments"
+      summary: "Upload (multipart/form-data, field 'file', repeatable)."
+      description: "Access: Owner, Manager, Member"
+      operationId: "postTasksTaskIdAttachments"
+      parameters:
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                file:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "file"
+      responses:
+        "201":
+          description: "201 [ <Attachment> ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/Attachment"
+        "400":
+          description: "400, 403, 409 ATTACHMENT_LIMIT, 413 TOO_LARGE, 415 TYPE_NOT_ALLOWED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "403":
+          description: "400, 403, 409 ATTACHMENT_LIMIT, 413 TOO_LARGE, 415 TYPE_NOT_ALLOWED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "409":
+          description: "400, 403, 409 ATTACHMENT_LIMIT, 413 TOO_LARGE, 415 TYPE_NOT_ALLOWED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "413":
+          description: "400, 403, 409 ATTACHMENT_LIMIT, 413 TOO_LARGE, 415 TYPE_NOT_ALLOWED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "415":
+          description: "400, 403, 409 ATTACHMENT_LIMIT, 413 TOO_LARGE, 415 TYPE_NOT_ALLOWED"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/attachments/{attachmentId}/download":
+    get:
+      tags:
+        - "Attachments"
+      summary: "Stream the file (Content-Disposition: attachment; supports Range)."
+      description: "Access: Member"
+      operationId: "getAttachmentsAttachmentIdDownload"
+      parameters:
+        - name: "attachmentId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 file stream"
+          content:
+            "application/octet-stream":
+              schema:
+                type: "string"
+                format: "binary"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/attachments/{attachmentId}":
+    delete:
+      tags:
+        - "Attachments"
+      summary: "Delete file and metadata."
+      description: "Access: Uploader, Owner, Manager"
+      operationId: "deleteAttachmentsAttachmentId"
+      parameters:
+        - name: "attachmentId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "403":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "404":
+          description: "403, 404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/notifications":
+    get:
+      tags:
+        - "Notifications"
+      summary: "List newest first."
+      description: "Access: Bearer"
+      operationId: "getMeNotifications"
+      parameters:
+        - name: "unreadOnly"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+        - name: "type"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        - name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <Notification>"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  - "$ref": "#/components/schemas/PagedResult"
+                  - type: "object"
+                    properties:
+                      items:
+                        type: "array"
+                        items:
+                          "$ref": "#/components/schemas/Notification"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/notifications/unread-count":
+    get:
+      tags:
+        - "Notifications"
+      summary: "Badge number."
+      description: "Access: Bearer"
+      operationId: "getMeNotificationsUnreadCount"
+      responses:
+        "200":
+          description: "200 { \"count\": 3 }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ \"count\": 3 }"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/notifications/{id}/read":
+    post:
+      tags:
+        - "Notifications"
+      summary: "Mark one read."
+      description: "Access: Bearer"
+      operationId: "postMeNotificationsIdRead"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "404":
+          description: "404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/notifications/read-all":
+    post:
+      tags:
+        - "Notifications"
+      summary: "Mark all read."
+      description: "Access: Bearer"
+      operationId: "postMeNotificationsReadAll"
+      responses:
+        "204":
+          description: "204"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/me/notifications/{id}":
+    delete:
+      tags:
+        - "Notifications"
+      summary: "Delete one."
+      description: "Access: Bearer"
+      operationId: "deleteMeNotificationsId"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "204"
+        "404":
+          description: "404"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/dashboard/summary":
+    get:
+      tags:
+        - "Dashboard (aggregations)"
+      summary: "Headline numbers."
+      description: "Access: Member"
+      operationId: "getProjectsProjectIdDashboardSummary"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 { \"total\": 7, \"completed\": 1, \"overdue\": 3, \"completionRate\": 0.14, \"avgCycleTimeDays\": 4.2 }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ \"total\": 7, \"completed\": 1, \"overdue\": 3, \"completionRate\": 0.14, \"avgCycleTimeDays\": 4.2 }"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/dashboard/tasks-by-status":
+    get:
+      tags:
+        - "Dashboard (aggregations)"
+      summary: "Count per column."
+      description: "Access: Member"
+      operationId: "getProjectsProjectIdDashboardTasksByStatus"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 [ { \"columnId\": \"c1\", \"name\": \"To Do\", \"count\": 2 } ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  type: "object"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/dashboard/tasks-by-assignee":
+    get:
+      tags:
+        - "Dashboard (aggregations)"
+      summary: "Count per assignee incl. unassigned."
+      description: "Access: Member"
+      operationId: "getProjectsProjectIdDashboardTasksByAssignee"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 [ { \"userId\": \"u2\", \"displayName\": \"Sam Rivera\", \"open\": 2, \"done\": 0 } ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  type: "object"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/dashboard/tasks-by-priority":
+    get:
+      tags:
+        - "Dashboard (aggregations)"
+      summary: "Count per priority."
+      description: "Access: Member"
+      operationId: "getProjectsProjectIdDashboardTasksByPriority"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "200 [ { \"priority\": \"high\", \"count\": 2 } ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  type: "object"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/dashboard/completion-trend":
+    get:
+      tags:
+        - "Dashboard (aggregations)"
+      summary: "Cumulative completed per day."
+      description: "Access: Member"
+      operationId: "getProjectsProjectIdDashboardCompletionTrend"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "days"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 [ { \"date\": \"2026-12-01\", \"completed\": 2, \"created\": 4 } ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  type: "object"
+        "400":
+          description: "400"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/projects/{projectId}/dashboard/overdue":
+    get:
+      tags:
+        - "Dashboard (aggregations)"
+      summary: "Overdue list, most overdue first."
+      description: "Access: Member"
+      operationId: "getProjectsProjectIdDashboardOverdue"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "200 [ <TaskSummary> ]"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/TaskSummary"
+        "403":
+          description: "403"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+        "401":
+          description: "Missing or expired access token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/health":
+    get:
+      tags:
+        - "Operations"
+      summary: "Liveness. No auth."
+      description: "Access: Public"
+      operationId: "getHealth"
+      security: []
+      responses:
+        "200":
+          description: "200 { \"status\": \"Healthy\" }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ \"status\": \"Healthy\" }"
+  "/health/ready":
+    get:
+      tags:
+        - "Operations"
+      summary: "Readiness: checks MongoDB ping and replica set."
+      description: "Access: Public"
+      operationId: "getHealthReady"
+      security: []
+      responses:
+        "200":
+          description: "200 { \"status\": \"Healthy\", \"checks\": { \"mongo\": \"Healthy\" } }"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "{ \"status\": \"Healthy\", \"checks\": { \"mongo\": \"Healthy\" } }"
+        "503":
+          description: "503"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/ProblemDetails"
+  "/openapi/v1.json":
+    get:
+      tags:
+        - "Operations"
+      summary: "OpenAPI document (Swagger UI at /swagger in Development)."
+      description: "Access: Public in Dev"
+      operationId: "getOpenapiV1.json"
+      security: []
+      responses:
+        "200":
+          description: "200"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    ProblemDetails:
+      type: "object"
+      properties:
+        type:
+          type: "string"
+        title:
+          type: "string"
+        status:
+          type: "integer"
+        code:
+          type: "string"
+          example: "VALIDATION_FAILED"
+        detail:
+          type: "string"
+        errors:
+          type: "object"
+          additionalProperties:
+            type: "array"
+            items:
+              type: "string"
+        traceId:
+          type: "string"
+        correlationId:
+          type: "string"
+        extensions:
+          type: "object"
+          description: "For VERSION_CONFLICT contains 'current' with the server's version of the resource."
+    PagedResult:
+      type: "object"
+      required:
+        - "items"
+        - "page"
+        - "pageSize"
+        - "totalCount"
+        - "totalPages"
+      properties:
+        page:
+          type: "integer"
+        pageSize:
+          type: "integer"
+        totalCount:
+          type: "integer"
+        totalPages:
+          type: "integer"
+    UserSummary:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        displayName:
+          type: "string"
+        email:
+          type: "string"
+          format: "email"
+        avatarUrl:
+          type: "string"
+          nullable: true
+    User:
+      allOf:
+        - "$ref": "#/components/schemas/UserSummary"
+        - type: "object"
+          properties:
+            role:
+              type: "string"
+              enum:
+                - "User"
+                - "Admin"
+            emailVerified:
+              type: "boolean"
+            isActive:
+              type: "boolean"
+            createdAt:
+              type: "string"
+              format: "date-time"
+            lastLoginAt:
+              type: "string"
+              format: "date-time"
+              nullable: true
+            preferences:
+              type: "object"
+              properties:
+                theme:
+                  type: "string"
+                  enum:
+                    - "light"
+                    - "dark"
+                timeZone:
+                  type: "string"
+                language:
+                  type: "string"
+    AdminUser:
+      allOf:
+        - "$ref": "#/components/schemas/User"
+        - type: "object"
+          properties:
+            projectCount:
+              type: "integer"
+    Project:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        key:
+          type: "string"
+          pattern: "^[A-Z]{2,5}$"
+        name:
+          type: "string"
+          minLength: 2
+          maxLength: 80
+        description:
+          type: "string"
+          maxLength: 500
+        color:
+          type: "string"
+          example: "#2457d6"
+        ownerId:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        isArchived:
+          type: "boolean"
+        myRole:
+          type: "string"
+          enum:
+            - "Owner"
+            - "Manager"
+            - "Member"
+            - "Viewer"
+        memberCount:
+          type: "integer"
+        taskCount:
+          type: "integer"
+        doneCount:
+          type: "integer"
+        settings:
+          type: "object"
+          properties:
+            enforceWip:
+              type: "boolean"
+        createdAt:
+          type: "string"
+          format: "date-time"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+        version:
+          type: "integer"
+    Column:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        name:
+          type: "string"
+          minLength: 1
+          maxLength: 40
+        color:
+          type: "string"
+          nullable: true
+        position:
+          type: "integer"
+        wipLimit:
+          type: "integer"
+          nullable: true
+          minimum: 1
+          maximum: 99
+        isDone:
+          type: "boolean"
+    Label:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        name:
+          type: "string"
+          maxLength: 30
+        color:
+          type: "string"
+    TaskSummary:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        key:
+          type: "string"
+          example: "WEB-4"
+        projectId:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        columnId:
+          type: "string"
+        title:
+          type: "string"
+          maxLength: 200
+        priority:
+          type: "string"
+          enum:
+            - "low"
+            - "medium"
+            - "high"
+            - "urgent"
+        position:
+          type: "number"
+          format: "double"
+        assignees:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/UserSummary"
+        labelIds:
+          type: "array"
+          items:
+            type: "string"
+        dueDate:
+          type: "string"
+          format: "date"
+          nullable: true
+        isOverdue:
+          type: "boolean"
+        checklistTotal:
+          type: "integer"
+        checklistDone:
+          type: "integer"
+        commentCount:
+          type: "integer"
+        attachmentCount:
+          type: "integer"
+        isArchived:
+          type: "boolean"
+        version:
+          type: "integer"
+    ChecklistItem:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        text:
+          type: "string"
+          maxLength: 200
+        isDone:
+          type: "boolean"
+        position:
+          type: "integer"
+    Task:
+      allOf:
+        - "$ref": "#/components/schemas/TaskSummary"
+        - type: "object"
+          properties:
+            description:
+              type: "string"
+              maxLength: 10000
+            reporter:
+              "$ref": "#/components/schemas/UserSummary"
+            startDate:
+              type: "string"
+              format: "date"
+              nullable: true
+            estimateHours:
+              type: "number"
+              nullable: true
+              minimum: 0
+              maximum: 999
+            checklist:
+              type: "array"
+              items:
+                "$ref": "#/components/schemas/ChecklistItem"
+            completedAt:
+              type: "string"
+              format: "date-time"
+              nullable: true
+            createdAt:
+              type: "string"
+              format: "date-time"
+            updatedAt:
+              type: "string"
+              format: "date-time"
+    Comment:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        taskId:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        author:
+          "$ref": "#/components/schemas/UserSummary"
+        body:
+          type: "string"
+          maxLength: 5000
+        mentions:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/UserSummary"
+        createdAt:
+          type: "string"
+          format: "date-time"
+        editedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+    Attachment:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        taskId:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        fileName:
+          type: "string"
+        contentType:
+          type: "string"
+        sizeBytes:
+          type: "integer"
+        uploadedBy:
+          "$ref": "#/components/schemas/UserSummary"
+        uploadedAt:
+          type: "string"
+          format: "date-time"
+        downloadUrl:
+          type: "string"
+    Activity:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        projectId:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        taskId:
+          type: "string"
+          nullable: true
+        taskKey:
+          type: "string"
+          nullable: true
+        actor:
+          "$ref": "#/components/schemas/UserSummary"
+        type:
+          type: "string"
+          enum:
+            - "TaskCreated"
+            - "TaskUpdated"
+            - "TaskMoved"
+            - "TaskAssigned"
+            - "TaskArchived"
+            - "CommentAdded"
+            - "AttachmentAdded"
+            - "ChecklistChanged"
+            - "MemberAdded"
+            - "MemberRemoved"
+            - "ColumnChanged"
+            - "ProjectUpdated"
+        message:
+          type: "string"
+        data:
+          type: "object"
+        createdAt:
+          type: "string"
+          format: "date-time"
+    Notification:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        type:
+          type: "string"
+          enum:
+            - "TaskAssigned"
+            - "Mentioned"
+            - "CommentOnMyTask"
+            - "DueSoon"
+            - "Overdue"
+            - "ProjectInvitation"
+            - "RemovedFromProject"
+        title:
+          type: "string"
+        body:
+          type: "string"
+        actor:
+          allOf:
+            - "$ref": "#/components/schemas/UserSummary"
+          nullable: true
+        link:
+          type: "object"
+          properties:
+            projectId:
+              type: "string"
+            taskId:
+              type: "string"
+              nullable: true
+        isRead:
+          type: "boolean"
+        createdAt:
+          type: "string"
+          format: "date-time"
+    Invitation:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        project:
+          type: "object"
+          properties:
+            id:
+              type: "string"
+            name:
+              type: "string"
+        email:
+          type: "string"
+          format: "email"
+        role:
+          type: "string"
+          enum:
+            - "Manager"
+            - "Member"
+            - "Viewer"
+        invitedBy:
+          "$ref": "#/components/schemas/UserSummary"
+        status:
+          type: "string"
+          enum:
+            - "Pending"
+            - "Accepted"
+            - "Declined"
+            - "Revoked"
+            - "Expired"
+        createdAt:
+          type: "string"
+          format: "date-time"
+        expiresAt:
+          type: "string"
+          format: "date-time"
+    AdminProject:
+      allOf:
+        - "$ref": "#/components/schemas/Project"
+        - type: "object"
+          properties:
+            owner:
+              "$ref": "#/components/schemas/UserSummary"
+            memberCount:
+              type: "integer"
+            taskCount:
+              type: "integer"
+            createdAt:
+              type: "string"
+              format: "date-time"
+    AuditEntry:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-f]{24}$"
+          example: "665f1c2a9b1e8a0012a3b4c5"
+        at:
+          type: "string"
+          format: "date-time"
+        actor:
+          allOf:
+            - "$ref": "#/components/schemas/UserSummary"
+          nullable: true
+        event:
+          type: "string"
+          example: "user.role_changed"
+        detail:
+          type: "string"
+        ip:
+          type: "string"
+        result:
+          type: "string"
+          enum:
+            - "ok"
+            - "warn"
+            - "bad"
+    JobStatus:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          example: "OverdueNotifier"
+        schedule:
+          type: "string"
+        state:
+          type: "string"
+          enum:
+            - "Idle"
+            - "Running"
+            - "Failed"
+        lastRunAt:
+          type: "string"
+          format: "date-time"
+        lastDurationMs:
+          type: "integer"
+        nextRunAt:
+          type: "string"
+          format: "date-time"
+        description:
+          type: "string"
+        lastError:
+          type: "string"
+          nullable: true
+    HealthReport:
+      type: "object"
+      properties:
+        status:
+          type: "string"
+          enum:
+            - "Healthy"
+            - "Degraded"
+            - "Unhealthy"
+        checks:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              name:
+                type: "string"
+              status:
+                type: "string"
+                enum:
+                  - "Healthy"
+                  - "Degraded"
+                  - "Unhealthy"
+              durationMs:
+                type: "integer"
+              detail:
+                type: "string"
+        metrics:
+          type: "object"
+          properties:
+            p95LatencyMs:
+              type: "integer"
+            errorRate5xx:
+              type: "number"
+            uptime30d:
+              type: "number"
+            rateLimited429:
+              type: "integer"
+    PlatformSettings:
+      type: "object"
+      properties:
+        allowRegistration:
+          type: "boolean"
+        requireEmailVerification:
+          type: "boolean"
+        passwordMinLength:
+          type: "integer"
+          minimum: 8
+          maximum: 64
+        lockoutThreshold:
+          type: "integer"
+          minimum: 3
+          maximum: 20
+        lockoutMinutes:
+          type: "integer"
+          minimum: 1
+          maximum: 1440
+        accessTokenMinutes:
+          type: "integer"
+          minimum: 5
+          maximum: 60
+        refreshTokenDays:
+          type: "integer"
+          minimum: 1
+          maximum: 90
+        maxAttachmentMb:
+          type: "integer"
+          minimum: 1
+          maximum: 50
+        maxAttachmentsPerTask:
+          type: "integer"
+          minimum: 1
+          maximum: 100
+        rateLimitPerMinute:
+          type: "integer"
+          minimum: 10
+          maximum: 10000

@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaskForge - Mock UI</title>
+<style>
+:root{--bg:#e3e6f8;--surface:#fff;--surface2:#d9ddf3;--surface3:#c9cfee;--ink:#161838;--mute:#4a4f7c;--line:#bcc2e6;--brand:#818cf8;--brand2:#6366f1;--brand3:#4338ca;--soft:#e0e4ff;--ring:rgba(129,140,248,.4);--danger:#e5484d;--warn:#f59e0b;--ok:#22a06b;--info:#3b82f6;--nav:48px;--devtop:38px;--dockh:0px;--sh:0 1px 1px rgba(28,30,58,.12),0 0 1px rgba(28,30,58,.2);--pop:0 8px 16px -4px rgba(28,30,58,.25),0 0 1px rgba(28,30,58,.3)}
+body.dark{--bg:#0e0f1f;--surface:#16172f;--surface2:#1d1f3b;--surface3:#272a50;--ink:#e6e7ff;--mute:#9a9dc9;--line:#2b2e57;--soft:#22254f;--brand3:#a5b4fc;--sh:0 1px 1px rgba(0,0,0,.5),0 0 1px rgba(0,0,0,.6);--pop:0 8px 16px -4px rgba(0,0,0,.6),0 0 1px #000}
+body.ng-on{--devtop:78px}
+body.api-on{--dockh:190px}body.api-on.dock-min{--dockh:34px}
+*{box-sizing:border-box}
+body{margin:0;font:13.5px/1.45 Inter,'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{letter-spacing:-.01em;margin:0;font-weight:650}
+button,input,select,textarea{font:inherit;color:inherit}a{color:var(--brand3);text-decoration:none;cursor:pointer;font-weight:500}a:hover{text-decoration:underline}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--surface3)}::-webkit-scrollbar-track{background:transparent}
+svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:square;stroke-linejoin:miter;vertical-align:-.15em;flex:none}
+.sp{flex:1}.row{display:flex;align-items:center;gap:8px}.wrap{flex-wrap:wrap}.hint{color:var(--mute);font-size:12px}.err{color:var(--danger);font-size:12px;margin-top:3px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;background:var(--surface3);padding:6px 12px;cursor:pointer;font-weight:600;font-size:13px;transition:background .12s;color:var(--ink);height:32px}
+.btn:hover{background:color-mix(in srgb,var(--surface3) 70%,var(--brand))}
+.btn.p{background:var(--brand);color:#14123d}.btn.p:hover{background:#6e7bf0}
+.btn.d{background:transparent;color:var(--danger);border-color:var(--danger)}.btn.d:hover{background:var(--danger);color:#fff}
+.btn.s{height:26px;padding:2px 9px;font-size:12px}.btn.g{background:transparent}.btn.g:hover{background:var(--surface3)}.btn.ic{width:32px;padding:0;justify-content:center}.btn.o{background:var(--surface);border-color:var(--line)}
+input[type=text],input[type=email],input[type=password],input[type=date],input[type=number],select,textarea{width:100%;border:1px solid var(--line);background:var(--surface);padding:6px 9px;height:34px;transition:.12s}
+textarea{height:auto}input:hover,select:hover,textarea:hover{background:var(--surface2)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 2px var(--ring);background:var(--surface)}
+input[type=checkbox],input[type=radio]{accent-color:var(--brand2);width:15px;height:15px}
+label.f{display:block;margin:14px 0 4px;font-weight:700;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.card{background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh)}
+.pad{padding:18px}.maxw{max-width:700px}
+.lz{display:inline-flex;align-items:center;padding:1px 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;background:var(--surface3);color:var(--ink);white-space:nowrap}
+.lz.blue{background:#dfe3ff;color:#2e2a8a}.lz.green{background:#d3f5e4;color:#0b6b41}.lz.red{background:#ffdcdc;color:#a3191e}.lz.amber{background:#ffeccc;color:#8a5200}.lz.purple{background:#ebe0ff;color:#5a2bb5}
+body.dark .lz.blue{background:#2a2e66;color:#c7d2fe}body.dark .lz.green{background:#124a33;color:#8ef0be}body.dark .lz.red{background:#5a1e22;color:#ffb3b6}body.dark .lz.amber{background:#59390a;color:#ffd48a}body.dark .lz.purple{background:#38246b;color:#d6c3ff}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;font-size:11px;font-weight:700;background:var(--soft);color:var(--brand3)}
+.chip.gray{background:var(--surface3);color:var(--mute)}.chip.red{background:#ffdcdc;color:#a3191e}.chip.amber{background:#ffeccc;color:#8a5200}.chip.green{background:#d3f5e4;color:#0b6b41}
+body.dark .chip.red{background:#5a1e22;color:#ffb3b6}body.dark .chip.amber{background:#59390a;color:#ffd48a}body.dark .chip.green{background:#124a33;color:#8ef0be}
+.av{display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;box-shadow:0 0 0 2px var(--surface);margin-left:-5px;flex:none}.av:first-child{margin-left:0}.av.l{width:36px;height:36px;font-size:13px}
+.tico{width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;color:#fff;flex:none}.tico svg{width:11px;height:11px;stroke:#fff;fill:none;stroke-width:2.5}
+.pri{display:inline-flex;vertical-align:middle}.pri svg{width:16px;height:16px;fill:none;stroke-width:2.4;stroke-linecap:square}
+.mono{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:11px;background:var(--c);flex:none}.mono.lg{width:44px;height:44px;font-size:14px}
+
+/* dev bar */
+#devbar{position:fixed;top:0;left:0;right:0;z-index:90;background:#0b0c1f;color:#c7c9f2;display:flex;flex-wrap:wrap;align-items:center;padding:0 16px;height:var(--devtop);font-size:12px;overflow:hidden;border-bottom:1px solid #2b2e57}
+#devbar .r1{display:flex;align-items:center;gap:18px;height:38px;width:100%;flex-wrap:nowrap;white-space:nowrap}
+#devbar b.t{letter-spacing:.14em;font-size:11px;display:flex;align-items:center;gap:8px;color:#fff}#devbar b.t i{width:9px;height:9px;background:var(--brand)}
+.sw{white-space:nowrap;display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;font-weight:600;color:#e0e2ff}.sw input{display:none}
+.sw i{width:30px;height:16px;background:#34365e;position:relative;transition:.15s}.sw i:after{content:'';position:absolute;left:2px;top:2px;width:12px;height:12px;background:#fff;transition:.15s}
+.sw input:checked+i{background:var(--brand)}.sw input:checked+i:after{left:16px}
+.lg{display:inline-flex;gap:3px;align-items:center;opacity:.85;white-space:nowrap}.lg .tx{display:none}@media(min-width:1400px){.lg .tx{display:inline}}
+#routeinfo{display:none;width:100%;height:38px;align-items:center;gap:8px;border-top:1px solid #2b2e57;white-space:nowrap;overflow:hidden}body.ng-on #routeinfo{display:flex}
+#routeinfo .rk{background:#ff9f1c;color:#1d1300;font-weight:800;font-size:10px;padding:1px 7px;letter-spacing:.04em;text-transform:uppercase}
+#routeinfo .rv{color:#fff;font-family:Consolas,monospace;margin-right:8px}
+.legend-pin{font:700 9px Consolas,monospace;padding:1px 5px;color:#fff}
+#devbar .tb{color:#c7c9f2;border:1px solid #3b3e72;background:transparent;padding:3px 12px;cursor:pointer;font-size:11px}#devbar .tb:hover{background:#22244d}
+
+/* overlay */
+#ov{position:fixed;inset:0;pointer-events:none;z-index:120;clip-path:inset(var(--devtop) 0 var(--dockh) 0)}
+.pin{position:fixed;display:flex;align-items:center;height:18px;background:#0c0c26;color:#fff;font:600 10px Consolas,monospace;box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:auto;cursor:help;white-space:nowrap;overflow:hidden;transition:box-shadow .2s,transform .2s}
+.pin b{padding:0 5px;height:100%;display:flex;align-items:center;font-weight:800}.pin span{padding:0 6px}
+.pin.flash{box-shadow:0 0 0 3px #a5b4fc,0 4px 18px rgba(129,140,248,.8);transform:scale(1.1)}
+.ngbox{position:fixed;border:1.5px dashed #ff9f1c;pointer-events:none;background:rgba(255,159,28,.045)}
+.nglabel{position:absolute;left:6px;top:-10px;background:#ff9f1c;color:#1d1300;font:700 10px Consolas,monospace;padding:1px 6px;white-space:nowrap}
+.nglabel em{font-style:normal;opacity:.7;margin-left:4px}.nglabel u{text-decoration:none;opacity:.65;margin-left:6px}
+#tip{position:fixed;z-index:130;display:none;width:360px;background:#0c0c26;color:#dfe1ff;padding:12px 14px;font-size:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);pointer-events:none;border:1px solid #3b3e72}
+#tip h5{margin:0 0 6px;font:700 12px Consolas,monospace;color:#fff}#tip .k{color:#8d91c9;font-size:10px;text-transform:uppercase;letter-spacing:.08em;margin-top:8px}#tip code{font-family:Consolas,monospace;color:#a5b4fc}
+#dock{position:fixed;left:0;right:0;bottom:0;height:var(--dockh);background:#0a0a22;color:#cfd1f5;z-index:85;display:none;flex-direction:column;border-top:2px solid #818cf8}body.api-on #dock{display:flex}
+#dock .dh{display:flex;align-items:center;gap:12px;padding:0 16px;height:34px;flex:none;font-size:12px;font-weight:700;cursor:pointer}
+#dockBody{overflow:auto;flex:1;font:11.5px Consolas,monospace}body.dock-min #dockBody{display:none}
+.lr{display:grid;grid-template-columns:70px 62px 1fr 52px 56px;gap:8px;padding:3px 16px;cursor:pointer;align-items:center}.lr:hover{background:#15153a}.lr .m{font-weight:800;text-align:center;color:#fff;padding:0 4px}
+.lr .s2{color:#6ee7b7}.lr .s4{color:#fda4af}.ld{padding:6px 16px 10px 150px;color:#a5a9de;white-space:pre-wrap;background:#0f0f2e}
+.pipe{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0 2px}.pipe i{font-style:normal;background:#1c1c4a;border:1px solid #33337a;padding:0 7px;color:#c7d2fe}.pipe i.hot{background:#4338ca;border-color:#818cf8;color:#fff}.pipe i.db{background:#064e3b;border-color:#10b981;color:#a7f3d0}.pipe u{text-decoration:none;color:#6366f1}
+
+/* auth */
+#auth{position:fixed;top:var(--devtop);left:0;right:0;bottom:var(--dockh);display:grid;grid-template-columns:1.1fr 1fr;background:var(--bg);z-index:10;overflow:auto}
+.hero{background:#1e1b4b;color:#e0e3ff;padding:48px 56px;position:relative;overflow:hidden;display:flex;flex-direction:column;min-height:560px}
+.hero:before{content:'';position:absolute;inset:0;background:linear-gradient(rgba(129,140,248,.14) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,rgba(129,140,248,.14) 1px,transparent 1px) 0 0/40px 40px}
+.hero>*{position:relative}.hero h1{font-size:44px;line-height:1.08;margin:48px 0 14px;color:#fff;letter-spacing:-.03em}.hero h1 em{font-style:normal;color:var(--brand)}.hero p{color:#aab0e6;max-width:440px;font-size:15px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.02em}.logo i{width:30px;height:30px;background:var(--brand);color:#14123d;display:flex;align-items:center;justify-content:center;font-style:normal}
+.hero .bd{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:520px}.hero .bd div{background:rgba(255,255,255,.07);border:1px solid rgba(165,180,252,.25);padding:8px}.hero .bd b{display:block;font-size:10px;letter-spacing:.1em;color:#a5b4fc;margin-bottom:6px}.hero .bd span{display:block;background:#fff;color:#1c1e3a;padding:6px 8px;font-size:11.5px;font-weight:600;margin-bottom:5px;border-left:3px solid var(--brand)}
+.formside{display:flex;align-items:center;justify-content:center;padding:30px}.formcard{width:400px;max-width:100%}
+.seg{display:flex;border:1px solid var(--line);margin:16px 0 4px}.seg a{flex:1;text-align:center;padding:7px;color:var(--mute)}.seg a.on{background:var(--brand);color:#14123d;font-weight:700}.seg a:hover{text-decoration:none}
+.demo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+
+/* top navigation */
+#app{display:none}
+header.top{position:fixed;left:0;right:0;top:var(--devtop);height:var(--nav);background:#1e1b4b;color:#c7d2fe;display:flex;align-items:center;gap:4px;padding:0 12px;z-index:25;border-bottom:2px solid var(--brand)}
+body.admin-mode header.top{background:#0f172a;border-bottom-color:#f59e0b}
+header.top .logo{color:#fff;margin-right:10px;font-size:16px}header.top .logo i{width:26px;height:26px}
+#navL{display:flex;align-items:center;gap:2px;height:100%}
+.nl{position:relative;display:flex;align-items:center;gap:6px;height:100%;padding:0 12px;color:#c7d2fe;font-weight:600;cursor:pointer}
+.nl:hover{background:rgba(129,140,248,.18);text-decoration:none;color:#fff}.nl.on{color:#fff;box-shadow:inset 0 -3px 0 var(--brand)}
+.nl .dd{display:none;position:absolute;left:0;top:100%;min-width:250px;background:var(--surface);color:var(--ink);box-shadow:var(--pop);border:1px solid var(--line);z-index:40;padding:6px 0}
+.nl:hover .dd{display:block}.dd a{display:flex;align-items:center;gap:9px;padding:7px 14px;color:var(--ink);font-weight:500}.dd a:hover{background:var(--surface2);text-decoration:none}.dd h6{margin:8px 14px 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}.dd hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.atag{background:#f59e0b;color:#1c1300;font-weight:800;font-size:10px;padding:2px 8px;letter-spacing:.1em;margin-right:8px}
+.gs{position:relative;max-width:300px;flex:1}.gs>svg{position:absolute;left:10px;top:10px;color:var(--mute)}.gs input{padding-left:32px;height:32px;background:rgba(255,255,255,.12);border-color:rgba(199,210,254,.35);color:#fff}
+header.top .gs input::placeholder{color:#a5b4fc}header.top .gs input:focus{background:#fff;color:#1c1e3a}
+main .gs input{background:var(--surface);color:var(--ink)}main .gs>svg{top:9px}
+.kbd{position:absolute;right:8px;top:7px;font:700 10px Consolas,monospace;border:1px solid rgba(199,210,254,.4);padding:1px 5px;color:#a5b4fc}
+#themeB2,#bellB,#userB{background:transparent;color:#c7d2fe;height:32px}#themeB2:hover,#bellB:hover,#userB:hover{background:rgba(129,140,248,.25)}
+header.top .btn.p{margin-left:8px}
+.pop{position:absolute;right:0;top:40px;width:360px;max-height:440px;overflow:auto;z-index:50;display:none;padding:6px 0;color:var(--ink);box-shadow:var(--pop)}.pop.show{display:block}
+.pop .it{padding:9px 14px;cursor:pointer}.pop .it:hover{background:var(--surface2)}.pop .it.un{background:var(--soft)}
+.badge{background:var(--danger);color:#fff;font-size:10px;font-weight:800;padding:0 5px;min-width:16px;text-align:center}
+main{margin-top:calc(var(--devtop) + var(--nav) + 2px);margin-bottom:var(--dockh);min-width:0;min-height:calc(100vh - var(--devtop) - var(--nav) - var(--dockh))}
+.page{padding:22px 32px 60px}
+.pshell{display:flex;align-items:stretch}
+.psb{width:236px;flex:none;background:var(--surface);border-right:1px solid var(--line);padding:14px 8px;position:sticky;top:calc(var(--devtop) + var(--nav) + 2px);height:calc(100vh - var(--devtop) - var(--nav) - 2px - var(--dockh));overflow:auto;align-self:flex-start}
+.psb .ph0{display:flex;gap:10px;align-items:center;padding:4px 8px 14px;border-bottom:1px solid var(--line);margin-bottom:8px}.psb .ph0 b{display:block;line-height:1.2}.psb .ph0 span{font-size:11.5px;color:var(--mute)}
+.psb h6{margin:16px 10px 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+.psb a.sl{display:flex;align-items:center;gap:10px;padding:7px 10px;color:var(--ink);font-weight:500;border-left:3px solid transparent}.psb a.sl:hover{background:var(--surface2);text-decoration:none}
+.psb a.sl.on{background:var(--soft);color:var(--brand3);border-left-color:var(--brand);font-weight:700}body.dark .psb a.sl.on{color:#c7d2fe}
+.psb a.sl .nb{margin-left:auto;background:var(--danger);color:#fff;font-size:10px;font-weight:800;padding:0 5px}
+body.admin-mode .psb{background:#111827;border-color:#1f2937;color:#d1d5db}body.admin-mode .psb a.sl{color:#cbd5e1}body.admin-mode .psb a.sl:hover{background:#1f2937}body.admin-mode .psb a.sl.on{background:#1f2937;color:#fbbf24;border-left-color:#f59e0b}body.admin-mode .psb h6{color:#6b7280}body.admin-mode .psb .ph0{border-color:#1f2937}body.admin-mode .psb .ph0 b{color:#fff}
+.pmain{flex:1;min-width:0;padding:18px 28px 60px}
+.crumb{font-size:12px;color:var(--mute);margin-bottom:6px;display:flex;gap:6px;align-items:center}.crumb a{color:var(--mute)}.crumb a:hover{color:var(--brand3)}
+h1.pt{font-size:24px;font-weight:650;letter-spacing:-.02em}.sub{color:var(--mute);margin-top:2px}
+.ph{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+.tabs2{display:flex;border-bottom:2px solid var(--line);margin:0 0 14px;gap:2px}.tabs2 a{padding:8px 14px;color:var(--mute);display:flex;gap:7px;align-items:center;margin-bottom:-2px;border-bottom:2px solid transparent;font-weight:600}.tabs2 a:hover{background:var(--surface2);text-decoration:none}.tabs2 a.on{color:var(--brand3);border-color:var(--brand)}body.dark .tabs2 a.on{color:#c7d2fe}
+
+/* tables */
+table.t{width:100%;border-collapse:collapse;background:var(--surface)}table.t th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);padding:8px 12px;border-bottom:2px solid var(--line);background:var(--surface2);white-space:nowrap;font-weight:700}table.t td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.t tr.hov:hover td{background:var(--soft);cursor:pointer}table.t.dense td{padding:5px 12px}
+.tw{border:1px solid var(--line);background:var(--surface);overflow:auto}
+.grp{padding:8px 12px;background:var(--surface2);border:1px solid var(--line);border-bottom:0;font-weight:700;display:flex;gap:8px;align-items:center;margin-top:16px}.grp+.tw{border-top:1px solid var(--line)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.toolbar select,.toolbar input[type=text]{width:auto;min-width:130px}
+.empty{text-align:center;padding:44px;color:var(--mute)}.empty b{display:block;font-size:16px;color:var(--ink);margin-bottom:4px}
+
+/* board */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.filters .gs{max-width:200px;flex:none}.filters .gs input{height:32px}
+.avf{display:flex;margin:0 6px}.avf .av{width:30px;height:30px;margin-left:-6px;cursor:pointer;border:2px solid var(--bg);box-shadow:none;transition:transform .12s}.avf .av:hover{transform:translateY(-2px)}.avf .av.sel{outline:2px solid var(--brand);outline-offset:1px;z-index:2}
+.qf{height:32px;background:var(--surface3);border:0;padding:0 11px;cursor:pointer;font-weight:600;font-size:13px}.qf.on{background:var(--brand);color:#14123d}
+#cols{display:flex;gap:10px;align-items:flex-start;overflow-x:auto;padding-bottom:20px}
+.col{width:290px;flex:none;background:var(--surface2);padding:6px;min-height:240px;transition:.12s}.col.over{background:var(--soft);outline:2px dashed var(--brand);outline-offset:-2px}
+.col h4{display:flex;align-items:center;gap:8px;margin:4px 6px 8px;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);font-weight:700}
+.col h4 .d{width:8px;height:8px;background:var(--cc,#818cf8)}
+.cnt{color:var(--mute);font-weight:600}.cnt.max{background:var(--danger);color:#fff;padding:0 6px}
+.tc{background:var(--surface);padding:9px 10px 8px;margin-bottom:6px;cursor:grab;box-shadow:var(--sh);border-left:3px solid var(--tc,#818cf8);transition:background .1s}.tc:hover{background:var(--soft)}.tc.drag{opacity:.4}
+.tc .t{margin:0 0 8px;line-height:1.35;font-size:13.5px}
+.tc .meta{display:flex;gap:9px;align-items:center;font-size:11.5px;color:var(--mute)}.tc .meta .key{font-weight:700;color:var(--ink);letter-spacing:.01em}.tc .meta span{display:flex;gap:3px;align-items:center;white-space:nowrap}.tc .meta{flex-wrap:wrap;row-gap:4px}
+.lbl{display:inline-block;padding:0 6px;font-size:10.5px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);margin:0 4px 6px 0;border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+.due.od{color:var(--danger);font-weight:700}
+.addc{width:100%;text-align:left;border:0;background:transparent;padding:7px 8px;color:var(--mute);cursor:pointer;display:flex;gap:6px;align-items:center}.addc:hover{background:var(--surface3);color:var(--ink)}
+
+/* issue view */
+#ovl{position:fixed;inset:var(--devtop) 0 var(--dockh) 0;background:rgba(14,15,40,.55);display:none;z-index:50}
+#drawer{position:fixed;right:0;top:var(--devtop);bottom:var(--dockh);width:min(1060px,100%);background:var(--surface);z-index:51;transform:translateX(105%);transition:transform .22s cubic-bezier(.2,.8,.2,1);overflow:auto;box-shadow:-10px 0 40px rgba(14,15,40,.4);border-left:1px solid var(--line)}#drawer.open{transform:none}
+.dh2{display:flex;align-items:center;gap:10px;padding:12px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:3}
+.dgrid{display:grid;grid-template-columns:1fr 310px;min-height:calc(100vh - var(--devtop) - var(--dockh) - 52px)}.dl{padding:18px 24px 40px;min-width:0}.dr{padding:16px 18px 40px;border-left:1px solid var(--line);background:var(--surface2)}
+.tt{font-size:22px;font-weight:650;border-color:transparent!important;background:transparent!important;padding:4px 8px!important;margin-left:-8px;height:auto!important}.tt:hover{background:var(--surface2)!important}.tt:focus{border-color:var(--brand)!important;background:var(--surface)!important}
+.dr .box{background:var(--surface);border:1px solid var(--line);margin-top:12px}.dr .box>h5{margin:0;padding:9px 12px;border-bottom:1px solid var(--line);font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
+.fr{display:grid;grid-template-columns:100px 1fr;gap:6px;padding:7px 12px;align-items:center;border-bottom:1px solid var(--line)}.fr:last-child{border:0}.fr>b{font-size:12px;color:var(--mute);font-weight:600}.fr select,.fr input{height:30px}
+.dr #dc{font-weight:700;background:var(--brand);color:#14123d;border-color:var(--brand);height:34px}
+.sel{cursor:pointer;opacity:.45;margin:0 4px 4px 0;border:1px solid transparent}.sel.on{opacity:1}.chip.sel.on{background:var(--brand);color:#14123d}
+.ck{display:flex;align-items:center;gap:10px;padding:5px 4px}.ck:hover{background:var(--surface2)}.ck.done span{text-decoration:line-through;color:var(--mute)}
+.cm{display:flex;gap:10px;margin:12px 0}.cm .b{flex:1}
+.dz{border:1px dashed var(--mute);padding:16px;text-align:center;color:var(--mute);cursor:pointer}.dz:hover{border-color:var(--brand);color:var(--brand3);background:var(--soft)}
+.utabs{display:flex;gap:2px;border-bottom:2px solid var(--line);margin:22px 0 8px}.utabs a{padding:7px 12px;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-2px;font-weight:600}.utabs a.on{color:var(--brand3);border-color:var(--brand)}
+.bar{height:6px;background:var(--surface3);overflow:hidden}.bar i{display:block;height:100%;background:var(--brand)}
+#modal{position:fixed;inset:var(--devtop) 0 var(--dockh) 0;background:rgba(14,15,40,.6);display:none;align-items:center;justify-content:center;z-index:70}#modal .card{width:500px;max-width:94vw;padding:24px;max-height:88vh;overflow:auto;box-shadow:var(--pop)}
+#toasts{position:fixed;left:18px;bottom:calc(var(--dockh) + 18px);z-index:75;display:flex;flex-direction:column;gap:8px}
+.toast{background:#1e1b4b;color:#fff;padding:11px 16px;box-shadow:var(--pop);max-width:380px;display:flex;gap:10px;align-items:center;animation:in .2s;border-left:4px solid var(--info)}.toast.ok{border-color:var(--ok)}.toast.bad{border-color:var(--danger)}.toast.live{border-color:#c084fc}@keyframes in{from{transform:translateY(10px);opacity:0}}
+.banner{padding:10px 14px;margin-bottom:12px;background:var(--soft);display:flex;gap:10px;align-items:center;border-left:4px solid var(--brand)}.banner.bad{background:#ffdcdc;color:#a3191e;border-color:var(--danger)}.banner.warn{background:#ffeccc;color:#8a5200;border-color:var(--warn)}
+body.dark .banner.bad{background:#5a1e22;color:#ffb3b6}body.dark .banner.warn{background:#59390a;color:#ffd48a}
+.danger{border:1px solid var(--danger);padding:18px;margin-top:20px;max-width:700px;background:var(--surface)}
+.skel{height:13px;background:linear-gradient(90deg,var(--surface2),var(--line),var(--surface2));background-size:200% 100%;animation:sk 1.2s infinite;margin:9px 0}@keyframes sk{to{background-position:-200% 0}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.tile{padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--brand);box-shadow:var(--sh)}.tile .l{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}.tile .n{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.15;margin-top:4px}.tile.r{border-top-color:var(--danger)}.tile.g{border-top-color:var(--ok)}.tile.a{border-top-color:var(--warn)}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
+.pnl{background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh)}.pnl>h4{padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;display:flex;align-items:center;gap:8px}.pnl>.b{padding:14px}
+.hb{display:flex;align-items:center;gap:10px;margin:9px 0}.hb .n{width:110px;font-size:12.5px;font-weight:600}.hb .bar{flex:1;height:10px}
+.dot{width:9px;height:9px;display:inline-block;background:var(--c,var(--ok))}
+.hc{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.hc .pnl>.b{display:flex;gap:12px;align-items:center}
+.lat{font:700 11px Consolas,monospace;color:var(--mute)}
+.sw2{position:relative;width:34px;height:18px;background:var(--surface3);cursor:pointer;flex:none;display:inline-block}.sw2:after{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;background:#fff;box-shadow:var(--sh);transition:.15s}.sw2.on{background:var(--brand)}.sw2.on:after{left:18px}
+.kv{display:grid;grid-template-columns:260px 1fr;gap:6px 18px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+@media(max-width:980px){.psb{display:none}.nl:not(.on){display:none}#auth{grid-template-columns:1fr}.hero{display:none}.dgrid{grid-template-columns:1fr}.pmain,.page{padding:16px}}
+
+/* components */
+.btn,input[type=text],input[type=email],input[type=password],input[type=date],input[type=number],select,textarea,.chip,.lz,.badge,.kbd,.tico,.pri,.toast,.banner,.seg,.demo,.nl,.pop,.pop .it,.psb a.sl,.gs input,.qf,.tabs2 a{border-radius:4px}
+.card,.col,.tc,.tile,.pnl,.box,#modal>*,#drawer,.dd,#tip,#dock,.pshell,.empty,.hero .bd,.formside,.cm,.dz,table.t,.tw,.toolbar,.filters{border-radius:6px}
+.av,.avf .av,.logo,.sw,.sw i,.dot{border-radius:50%}.sw{border-radius:20px}.sw i{border-radius:50%}
+.pin{border-radius:9px}.ngbox{border-radius:4px}.nglabel{border-radius:3px}.hc,.lat{border-radius:3px}
+.tw{overflow:hidden}
+.col{background:var(--surface2);border:1px solid var(--line)}
+.col h4{color:var(--brand3)}
+.tc{border:1px solid var(--line);border-left:3px solid var(--tc,#818cf8)}
+.tile{border-top:3px solid var(--brand)}
+.pnl,.card{border-color:var(--line)}
+.psb{background:#eceffc}body.dark .psb{background:var(--surface)}
+table.t th{background:var(--surface2)}
+.btn.p{background:var(--brand2);color:#fff}.btn.p:hover{background:var(--brand3)}
+.chip{font-weight:650}
+
+main>section{padding:22px 32px 60px}main>div.empty{margin:24px}
+
+/* ===== clean theme ===== */
+:root{--bg:#f6f7fb;--surface:#fff;--surface2:#f1f3f9;--surface3:#e6e9f4;--ink:#1f2340;--mute:#6b7092;--line:#e4e7f2;--soft:#eef0ff;--nav:54px;--devtop:0px!important;--sh:0 1px 2px rgba(31,35,64,.06);--pop:0 12px 32px -8px rgba(31,35,64,.28),0 0 1px rgba(31,35,64,.3);--r:8px}
+body.dark{--bg:#0f1024;--surface:#17182f;--surface2:#1e2039;--surface3:#292c4d;--ink:#e8e9ff;--mute:#9a9dc9;--line:#2a2d52;--soft:#22254f}
+body.ng-on{--devtop:0px!important}
+body{font-size:14px}
+.btn,input[type=text],input[type=email],input[type=password],input[type=date],input[type=number],select,textarea,.nl,.pop,.pop .it,.psb a.sl,.gs input,.qf,.tabs2 a,.kbd,.seg,.demo,.banner,.toast{border-radius:var(--r)}
+.chip,.lz,.badge,.tico,.pri,.lbl,.cnt.max{border-radius:6px}
+.card,.col,.tc,.tile,.pnl,.box,#modal>*,#drawer,.dd,#tip,.pshell,.empty,.cm,.dz,table.t,.tw,.toolbar,.filters,.fmp,.hero .bd,.formside{border-radius:12px}
+.tc{border-radius:10px}table.t td a{white-space:nowrap;margin-right:10px}
+.btn{height:34px;font-weight:600}.btn.p{background:var(--brand2);color:#fff;box-shadow:0 1px 2px rgba(99,102,241,.4)}.btn.p:hover{background:var(--brand3)}
+.btn.s{height:28px}
+/* dev tools: floating, out of the way */
+#devbar{display:contents}
+#devbar .r1{position:fixed;right:16px;bottom:calc(var(--dockh) + 16px);z-index:95;width:auto;height:auto;gap:14px;background:#12132b;color:#d4d6f8;padding:9px 16px;border-radius:999px;box-shadow:0 8px 24px rgba(15,16,40,.35);font-size:12px;flex-wrap:nowrap}
+#devbar b.t,#devbar .lg,#roleTag{display:none!important}
+#devbar .tb{border-radius:999px;padding:3px 10px}
+#routeinfo{position:fixed;right:16px;bottom:calc(var(--dockh) + 70px);z-index:95;width:auto;max-width:min(620px,calc(100vw - 32px));height:auto;background:#12132b;color:#fff;border:0;border-radius:12px;padding:9px 14px;box-shadow:0 8px 24px rgba(15,16,40,.35);flex-wrap:wrap;row-gap:4px;white-space:normal;font-size:12px}
+body.ng-on #routeinfo{display:flex}
+#dock{height:var(--dockh);border-top:1px solid #2b2e57;font-size:12px}
+body.api-on{--dockh:170px}body.api-on.dock-min{--dockh:34px}
+#toasts{left:auto;right:16px;bottom:calc(var(--dockh) + 70px)}
+#ov{clip-path:inset(0 0 var(--dockh) 0)}
+/* top bar */
+header.top{background:var(--surface);color:var(--ink);border-bottom:1px solid var(--line);height:var(--nav);padding:0 20px;gap:6px}
+header.top .logo{color:var(--ink);margin-right:18px}header.top .logo i{border-radius:8px}
+body.admin-mode header.top{background:var(--surface);border-bottom:1px solid var(--line);box-shadow:inset 0 3px 0 #f59e0b}
+.nl{color:var(--mute);padding:0 12px;height:34px;font-weight:600;border-radius:8px}
+.nl:hover{background:var(--surface2);color:var(--ink)}.nl.on{color:var(--brand3);background:var(--soft);box-shadow:none}
+#navL{height:auto}
+.gs input{background:var(--surface2);border-color:transparent;color:var(--ink)}header.top .gs input::placeholder{color:var(--mute)}header.top .gs input:focus{background:var(--surface);color:var(--ink)}
+.kbd,#themeB2{display:none!important}
+#bellB,#userB{color:var(--ink)}#bellB:hover,#userB:hover{background:var(--surface2)}
+.atag{border-radius:6px;white-space:nowrap}
+main{margin-top:calc(var(--nav) + 1px);min-height:calc(100vh - var(--nav) - var(--dockh))}
+/* project shell */
+.pshell{background:transparent}
+.psb{width:208px;background:transparent;border:0;padding:20px 12px;top:calc(var(--nav) + 1px);height:calc(100vh - var(--nav) - 1px - var(--dockh))}
+.psb .ph0{border:0;padding:0 8px 18px}.psb h6{display:none}
+.psb a.sl{border-left:0;padding:8px 10px;color:var(--mute);font-weight:600}.psb a.sl:hover{background:var(--surface3);color:var(--ink)}
+.psb a.sl.on{background:var(--soft);color:var(--brand3)}
+body.admin-mode .psb,body.admin-mode .psb a.sl{background:transparent;color:var(--mute);border:0}body.admin-mode .psb a.sl:hover{background:var(--surface3);color:var(--ink)}body.admin-mode .psb a.sl.on{background:#fef3c7;color:#92400e}body.admin-mode .psb .ph0 b{color:var(--ink)}
+.pmain{padding:22px 32px 60px 8px}
+.crumb,.ph .chip.green,.ph>span[data-api=members]{display:none}
+h1.pt{font-size:22px;font-weight:700}
+.ph{margin-bottom:18px;align-items:center}
+.page,main>section{padding:28px 40px 60px}
+/* board */
+.filters{gap:10px;margin-bottom:16px}
+.filters .gs{max-width:220px}
+.avf .av{border-color:var(--bg)}
+.fm{position:relative}.fm summary{list-style:none;cursor:pointer;height:34px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;background:var(--surface);border:1px solid var(--line);border-radius:8px;font-weight:600;color:var(--mute)}.fm summary::-webkit-details-marker{display:none}.fm[open] summary{color:var(--brand3);border-color:var(--brand)}
+.fmp{position:absolute;top:40px;left:0;z-index:30;background:var(--surface);border:1px solid var(--line);box-shadow:var(--pop);padding:12px;display:flex;flex-direction:column;gap:8px;width:220px}
+.fmp .qf{width:100%;text-align:left}.fmp select{width:100%!important}
+.qf{background:var(--surface2)}.qf.on{background:var(--brand2);color:#fff}
+#cols{gap:14px}
+.col{background:var(--surface2);border:0;padding:8px;width:280px}.col.over{background:var(--soft)}
+.col h4{color:var(--ink);font-size:12px;margin:4px 6px 10px}
+.tc{border:1px solid var(--line);border-left:1px solid var(--line);box-shadow:var(--sh);padding:12px 12px 10px;margin-bottom:8px;position:relative}
+.tc::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;background:var(--tc,#818cf8);border-radius:0 3px 3px 0}
+.tc:hover{background:var(--surface);box-shadow:0 4px 14px rgba(31,35,64,.12)}
+.tc .t{margin-bottom:10px;font-weight:500}
+.lbl{margin:0;border:0}
+.addc{border-radius:8px}
+/* tables, tiles */
+table.t th{background:transparent;border-bottom:1px solid var(--line);font-weight:600}
+table.t td{border-bottom:1px solid var(--line)}table.t tr:last-child td{border-bottom:0}
+.tw,.card,.pnl{border:1px solid var(--line);box-shadow:var(--sh)}
+.tile{border-top:1px solid var(--line)}
+.psb .ph0 b{font-size:14px}
+
+/* dark refinements */
+body.dark .psb,body.dark .psb a.sl{background:transparent}body.dark .psb a.sl.on{background:var(--soft);color:#c7d2fe}
+body.dark #devbar .r1{border:1px solid #3b3e72;background:#1b1d3d}
+body.dark .btn.p{box-shadow:none}
+body.dark.admin-mode .psb a.sl.on{background:#3d2f0a;color:#fcd34d}
+body.dark .fm summary{background:var(--surface)}
+body.dark .tc:hover{background:var(--surface2)}
+body.dark .lbl{color:color-mix(in srgb,var(--c) 55%,#fff)}
+body.dark .tile{border-color:var(--line)}
+body.dark input[type=date]{color-scheme:dark}
+/* responsive */
+@media(max-width:980px){
+ :root{--nav:52px}
+ header.top{padding:0 10px;gap:2px}
+ header.top .logo{margin-right:6px}header.top .logo>span,#brandTxt{display:none}
+ #navL{overflow:visible}.nl,.nl:not(.on){display:flex!important;padding:0 9px;font-size:13px}.nl .dd{position:fixed;left:8px;right:8px;top:var(--nav);min-width:0}
+ header.top .gs{display:none}
+ #createB{font-size:0;gap:0;padding:0;width:34px;justify-content:center;margin-left:4px}#createB svg{font-size:16px}
+ #userB{font-size:0;padding:0 4px!important}#userB .av{font-size:10px}
+ .atag{font-size:9px;padding:2px 6px;margin-right:2px}
+ .pshell{display:block}
+ .psb{display:flex!important;position:static;width:auto;height:auto;padding:8px 10px 0;overflow-x:auto;gap:4px;border-bottom:1px solid var(--line);background:var(--surface)!important}
+ .psb .ph0{display:none}.psb a.sl{padding:8px 12px;white-space:nowrap;flex:none;border-radius:8px}
+ body.admin-mode .psb,body.admin-mode .psb a.sl{background:transparent}
+ .pmain{padding:16px 14px 80px}.page,main>section,main>section{padding:18px 14px 80px}
+ h1.pt{font-size:20px}
+ .ph>.btn,.ph .btn.s{margin-left:auto}
+ .filters{gap:8px}.filters .gs{max-width:none;flex:1;min-width:140px}
+ #cols{margin:0 -14px;padding:0 14px 24px;scroll-snap-type:x mandatory}.col{width:82vw;max-width:300px;scroll-snap-align:start}
+ .tiles{grid-template-columns:repeat(2,1fr)!important}.g2{grid-template-columns:1fr!important}
+ .tw{overflow-x:auto}table.t td,table.t th{white-space:nowrap}
+ #drawer{width:100%}.dgrid{grid-template-columns:1fr}.dr{border-left:0;border-top:1px solid var(--line)}.dl{padding:14px}
+ #modal .card{padding:18px;width:94vw}
+ .toolbar .gs{max-width:none;flex:1}
+ #auth{grid-template-columns:minmax(0,1fr)}.formside{padding:24px 16px;border-radius:0}.formcard{width:100%;max-width:400px}.demo{grid-template-columns:1fr 1fr}
+ #devbar .r1{flex-wrap:wrap;white-space:normal;row-gap:6px;left:10px;right:10px;bottom:calc(var(--dockh) + 10px);justify-content:space-between;gap:8px;padding:8px 12px;font-size:11px;border-radius:14px}
+ #routeinfo{left:10px;right:10px;max-width:none;bottom:calc(var(--dockh) + 64px)}
+ #toasts{right:10px;left:10px;bottom:calc(var(--dockh) + 64px)}
+ body.api-on{--dockh:150px}
+ .pin{font-size:9px}
+ #dock .dh span:nth-child(2){display:none}
+}
+@media(max-width:980px){.nl{white-space:nowrap}.psb,#cols,.tw{scrollbar-width:none}.psb::-webkit-scrollbar,#cols::-webkit-scrollbar{display:none}}
+@media(max-width:520px){.tiles{grid-template-columns:1fr 1fr!important}.fm summary{padding:0 10px}.kv{grid-template-columns:1fr!important}}
+</style></head><body>
+<div id="devbar"><div class="r1">
+ <b class="t"><i></i>TASKFORGE MOCK</b>
+ <label class="sw"><input type="checkbox" id="tApi"><i></i>API calls</label>
+ <label class="sw"><input type="checkbox" id="tNg"><i></i>Angular routes &amp; components</label>
+ <span class="lg" id="lgApi" style="display:none"><span class="legend-pin" style="background:#10b981">GET</span><span class="legend-pin" style="background:#3b82f6">POST</span><span class="legend-pin" style="background:#f59e0b">PUT</span><span class="legend-pin" style="background:#8b5cf6">PATCH</span><span class="legend-pin" style="background:#f43f5e">DELETE</span><span class="tx" style="opacity:.7">hover a pin</span></span>
+ <span class="lg" id="lgNg" style="display:none"><span class="legend-pin" style="background:#ff9f1c;color:#1d1300">&lt;app-selector&gt;</span><span class="tx" style="opacity:.7">dashed = component</span></span>
+ <span class="sp"></span><span id="roleTag" style="opacity:.75"></span><button class="tb" id="themeB">Dark / light</button>
+ </div><div id="routeinfo"></div></div>
+
+<div id="auth">
+ <div class="hero"><div class="logo"><i>T</i>TaskForge</div><h1>Plan, track and ship <em>together.</em></h1><p>Boards, backlogs, checklists and live updates for software teams. One workspace for users, and a separate console for administrators.</p>
+  <div class="bd"><div><b>TO DO</b><span>Design hero</span><span>About copy</span></div><div><b>IN PROGRESS</b><span>Contact API</span><span>Analytics</span></div><div><b>DONE</b><span>Palette</span></div></div></div>
+ <div class="formside"><div class="formcard" id="authcard"></div></div></div>
+
+<div id="app">
+ <header class="top" id="gtop" data-ng="app-topbar|TopbarComponent">
+  <div class="logo"><i>T</i><span id="brandTxt">TaskForge</span></div>
+  <div id="navL" data-ng="app-top-nav|TopNavComponent|in: user, recentProjects"></div>
+  <span class="sp"></span>
+  <div class="gs" data-api="search" data-ng="app-global-search|GlobalSearchComponent|out: select"><svg class="i"></svg><input type="text" id="gs" placeholder="Search issues"><span class="kbd">Ctrl K</span></div>
+  <button class="btn p" id="createB" data-act="newProject" data-api="createProject"><span id="createI"></span>Create</button>
+  <button class="btn g ic" id="themeB2" title="Toggle theme"></button>
+  <div style="position:relative" data-api="unread hub" data-ng="app-notification-bell|NotificationBellComponent|in: count"><button class="btn g ic" id="bellB" style="position:relative"><span id="bellI"></span><span class="badge" id="bellN" style="position:absolute;right:0;top:0"></span></button><div class="pop card" id="bellP"></div></div>
+  <div style="position:relative" data-api="me" data-ng="app-user-menu|UserMenuComponent"><button class="btn g" id="userB" style="padding:0 8px"></button><div class="pop card" id="userP" style="width:250px"></div></div>
+ </header>
+ <main id="main"></main>
+</div>
+
+<div id="ovl"></div><div id="drawer"><div id="dw"></div></div>
+<div id="modal"><div class="card" id="mc"></div></div><div id="toasts"></div>
+<div id="dock"><div class="dh" id="dockH"><span style="color:#a5b4fc">API CONSOLE</span><span style="font-weight:400;opacity:.7">live log of the calls your clicks would trigger. Click a row for the server pipeline.</span><span class="sp"></span><span id="dockN" style="opacity:.7"></span><a id="dockClr" style="color:#cfd1f5">clear</a><a id="dockMin" style="color:#cfd1f5">minimise</a></div><div id="dockBody"></div></div>
+<div id="ov"></div><div id="tip"></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* ---------- icons ---------- */
+const IC={grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+check:'<path d="M20 6L9 17l-5-5"/>',tasks:'<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+bell:'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',chart:'<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+sliders:'<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',search:'<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+moon:'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',clip:'<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+trash:'<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+archive:'<polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/>',x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+flag:'<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+dots:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',sun:'<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>',
+map:'<polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>',link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+board:'<rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="14"/>',alert:'<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',list:'<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+code:'<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',arrow:'<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',chev:'<polyline points="6 9 12 15 18 9"/>',home:'<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',folder:'<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',activity:'<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',play:'<polygon points="5 3 19 12 5 21 5 3"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'};
+const ic=(n,s)=>`<svg class="i" viewBox="0 0 24 24"${s?` style="width:${s}px;height:${s}px"`:''}>${IC[n]||''}</svg>`;
+
+/* ---------- API registry ---------- */
+const API={};const A=(k,m,p,ng,req,res,err)=>API[k]={m,p,ng,req,res,err};
+A('login','POST','/auth/login','AuthService.login()','{ email, password, rememberMe }','200 { accessToken, expiresIn, user } + HttpOnly cookie tf_refresh','400 - 401 INVALID_CREDENTIALS - 423 ACCOUNT_LOCKED - 429');
+A('register','POST','/auth/register','AuthService.register()','{ displayName, email, password }','201 { id, displayName, email, emailVerified:false }','400 - 409 EMAIL_TAKEN');
+A('forgot','POST','/auth/forgot-password','AuthService.forgotPassword()','{ email }','202 (always, no email enumeration)','400 - 429');
+A('refresh','POST','/auth/refresh','authInterceptor -> AuthService.refresh()','(cookie tf_refresh)','200 { accessToken, expiresIn }','401 REFRESH_INVALID | REFRESH_EXPIRED | REFRESH_REUSED');
+A('logout','POST','/auth/logout','AuthService.logout()','(none)','204 + cookie cleared','401');
+A('logoutAll','POST','/auth/logout-all','AuthService.logoutAll()','(none)','204','401');
+A('me','GET','/me','AuthService.loadMe()','-','200 User','401');
+A('search','GET','/search?q=','SearchService.search()','?q&projectId&page','200 Paged<TaskSummary + projectName>','400');
+A('unread','GET','/me/notifications/unread-count','NotificationStore.refreshCount()','-','200 { count }','401');
+A('hub','WS','/hubs/board','BoardHub.connect()  (SignalR)','access_token in query','events: TaskCreated - TaskUpdated - TaskMoved - TaskDeleted - CommentAdded - NotificationReceived','401');
+A('listProjects','GET','/projects','ProjectService.list()','?search&isArchived&page&pageSize','200 Paged<Project>','400');
+A('createProject','POST','/projects','ProjectService.create()','{ name, key, description, color }','201 Project (+ default columns)','400 - 409 KEY_TAKEN');
+A('listInvites','GET','/me/invitations','InvitationService.mine()','-','200 Invitation[]','-');
+A('acceptInv','POST','/invitations/{id}/accept','InvitationService.accept()','-','200 Project','403 - 404 - 410 EXPIRED');
+A('declineInv','POST','/invitations/{id}/decline','InvitationService.decline()','-','204','404');
+A('board','GET','/projects/{id}/board','BoardService.load(projectId, filters)','?assigneeId&labelId&priority&search&overdue','200 { project, columns[ { ...column, tasks[] } ] }','403 - 404');
+A('createTask','POST','/projects/{id}/tasks','TaskService.create()','{ title, columnId, priority?, assigneeIds? }','201 Task + Location','400 - 403 - 409 WIP_LIMIT');
+A('moveTask','POST','/tasks/{id}/move','TaskService.move()  (CDK drop)','{ columnId, afterTaskId?, version }','200 TaskSummary  (+ hub TaskMoved)','403 - 409 VERSION_CONFLICT | WIP_LIMIT');
+A('getTask','GET','/tasks/{id}','TaskService.get()','-','200 Task  + ETag','403 - 404');
+A('patchTask','PATCH','/tasks/{id}','TaskService.patch()','{ title?, priority?, dueDate?, assigneeIds?, ... , version }','200 Task (version+1)','400 - 403 - 409 VERSION_CONFLICT');
+A('deleteTask','DELETE','/tasks/{id}','TaskService.delete()','-','204','403 - 404');
+A('dupTask','POST','/tasks/{id}/duplicate','TaskService.duplicate()','-','201 Task','403');
+A('archTask','POST','/tasks/{id}/archive','TaskService.archive()','-','200 TaskSummary','403');
+A('addCheck','POST','/tasks/{id}/checklist','ChecklistService.add()','{ text }','201 ChecklistItem','400 - 409 CHECKLIST_LIMIT');
+A('patchCheck','PATCH','/tasks/{id}/checklist/{itemId}','ChecklistService.toggle()','{ isDone? text? }','200 ChecklistItem','404');
+A('delCheck','DELETE','/tasks/{id}/checklist/{itemId}','ChecklistService.remove()','-','204','404');
+A('listComments','GET','/tasks/{id}/comments','CommentService.list()','?cursor&pageSize','200 { items, nextCursor }','403');
+A('addComment','POST','/tasks/{id}/comments','CommentService.add()','{ body, mentionIds[] }','201 Comment (+ hub CommentAdded)','400 - 403');
+A('delComment','DELETE','/comments/{id}','CommentService.remove()','-','204','403 - 404');
+A('listAtt','GET','/tasks/{id}/attachments','AttachmentService.list()','-','200 Attachment[]','403');
+A('upload','POST','/tasks/{id}/attachments','AttachmentService.upload()','multipart/form-data  file','201 Attachment[]','413 - 415 - 409 ATTACHMENT_LIMIT');
+A('delAtt','DELETE','/attachments/{id}','AttachmentService.remove()','-','204','403 - 404');
+A('download','GET','/attachments/{id}/download','AttachmentService.download()','-','200 file stream','404');
+A('taskAct','GET','/tasks/{id}/activity','ActivityService.forTask()','?cursor','200 { items, nextCursor }','403');
+A('userSearch','GET','/users?search=&projectId=','UserService.search()  (assignee picker)','?search&projectId','200 Paged<UserSummary>','400');
+A('addCol','POST','/projects/{id}/columns','ColumnService.add()','{ name, wipLimit?, isDone? }','201 Column','409 COLUMN_LIMIT');
+A('putCol','PUT','/projects/{id}/columns/{colId}','ColumnService.update()','{ name, wipLimit, isDone }','200 Column','404');
+A('delCol','DELETE','/projects/{id}/columns/{colId}?moveTasksTo=','ColumnService.remove()','?moveTasksTo','204','409 LAST_COLUMN');
+A('dashSummary','GET','/projects/{id}/dashboard/summary','DashboardService.summary()','-','200 { total, completed, overdue, completionRate }','403');
+A('dashStatus','GET','/projects/{id}/dashboard/tasks-by-status','DashboardService.byStatus()','-','200 [ { columnId, name, count } ]','403');
+A('dashAssignee','GET','/projects/{id}/dashboard/tasks-by-assignee','DashboardService.byAssignee()','-','200 [ { userId, open, done } ]','403');
+A('dashTrend','GET','/projects/{id}/dashboard/completion-trend','DashboardService.trend()','?days=14','200 [ { date, completed, created } ]','400');
+A('dashOverdue','GET','/projects/{id}/dashboard/overdue','DashboardService.overdue()','?limit','200 TaskSummary[]','403');
+A('members','GET','/projects/{id}/members','MemberService.list()','-','200 [ { user, role, joinedAt } ]','403');
+A('invite','POST','/projects/{id}/invitations','MemberService.invite()','{ email, role }','201 Invitation','409 ALREADY_MEMBER | ALREADY_INVITED');
+A('pending','GET','/projects/{id}/invitations','MemberService.pending()','-','200 Invitation[]','403');
+A('revoke','DELETE','/projects/{id}/invitations/{invId}','MemberService.revoke()','-','204','404');
+A('setRole','PATCH','/projects/{id}/members/{userId}','MemberService.setRole()','{ role }','200 member','409 OWNER_ROLE_FIXED');
+A('rmMember','DELETE','/projects/{id}/members/{userId}','MemberService.remove()','-','204','409 OWNER_CANNOT_BE_REMOVED');
+A('leave','POST','/projects/{id}/leave','MemberService.leave()','-','204','409 OWNER_CANNOT_LEAVE');
+A('putProject','PUT','/projects/{id}','ProjectService.update()','{ name, description, color, version }','200 Project','409 VERSION_CONFLICT');
+A('archProject','POST','/projects/{id}/archive','ProjectService.archive()','-','200 Project','403');
+A('restoreProject','POST','/projects/{id}/restore','ProjectService.restore()','-','200 Project','403');
+A('delProject','DELETE','/projects/{id}','ProjectService.delete()','-','204','403');
+A('labels','GET','/projects/{id}/labels','LabelService.list()','-','200 Label[]','403');
+A('addLabel','POST','/projects/{id}/labels','LabelService.add()','{ name, color }','201 Label','409 NAME_TAKEN');
+A('delLabel','DELETE','/projects/{id}/labels/{labelId}','LabelService.remove()','-','204','404');
+A('projAct','GET','/projects/{id}/activity','ActivityService.forProject()','?cursor','200 { items, nextCursor }','403');
+A('myTasks','GET','/me/tasks','MyTasksService.list()','?status&groupBy=due','200 Paged<TaskSummary>','400');
+A('notifs','GET','/me/notifications','NotificationService.list()','?unreadOnly&page','200 Paged<Notification>','-');
+A('readN','POST','/me/notifications/{id}/read','NotificationService.markRead()','-','204','404');
+A('readAll','POST','/me/notifications/read-all','NotificationService.markAllRead()','-','204','-');
+A('delN','DELETE','/me/notifications/{id}','NotificationService.remove()','-','204','404');
+A('putMe','PUT','/me','ProfileService.update()','{ displayName, preferences }','200 User','400');
+A('putPw','PUT','/me/password','ProfileService.changePassword()','{ currentPassword, newPassword }','204 (other sessions revoked)','400 - 401 WRONG_PASSWORD');
+A('avatar','POST','/me/avatar','ProfileService.uploadAvatar()','multipart  file','200 { avatarUrl }','413 - 415');
+A('prefs','PUT','/me/notification-preferences','ProfileService.savePrefs()','{ TaskAssigned:{inApp,email}, ... }','200','400');
+A('sessions','GET','/me/sessions','SessionService.list()','-','200 Session[]','-');
+A('revokeSess','DELETE','/me/sessions/{id}','SessionService.revoke()','-','204','404');
+A('deactivate','DELETE','/me','ProfileService.deactivate()','{ password }','204','409 OWNS_PROJECTS');
+A('adminUsers','GET','/admin/users','AdminService.users()','?search&role&isActive&page','200 Paged<AdminUser>','403');
+A('adminRole','PATCH','/admin/users/{id}/role','AdminService.setRole()','{ role }','200 AdminUser','409 LAST_ADMIN');
+A('adminStatus','PATCH','/admin/users/{id}/status','AdminService.setStatus()','{ isActive }','200 AdminUser','403');
+A('adminStats','GET','/admin/stats','AdminService.stats()','-','200 { users, projects, tasks, ... }','403');
+
+/* what the server does per call: shown in tooltips and the console */
+const SV={login:'db.users.findOne({ emailNormalized }) -> BCrypt.Verify -> db.refreshTokens.insertOne({ userId, tokenHash, family, expiresAt })',register:'db.users.insertOne({ email, passwordHash, ... }) // unique index on email -> E11000 -> 409',forgot:'db.passwordResets.insertOne({ userId, tokenHash, expiresAt }) // TTL 30 min',refresh:'db.refreshTokens.findOneAndUpdate({ tokenHash, revokedAt: null }, { $set: { revokedAt: now } }) then insert the replacement',logout:'db.refreshTokens.updateOne({ tokenHash }, { $set: { revokedAt: now } })',logoutAll:'db.refreshTokens.updateMany({ userId, revokedAt: null }, { $set: { revokedAt: now } })',me:'db.users.findOne({ _id: userIdFromClaim })',search:'db.tasks.find({ projectId: { $in: myProjects }, $text: { $search: q } }).sort({ score }).limit(20)',unread:'db.notifications.countDocuments({ userId, read: false })',hub:'(no query) group = user:<id>, board:<projectId>',
+ listProjects:'db.projects.aggregate([{ $match: { "members.userId": me } }, { $sort: { updatedAt: -1 } }, { $skip }, { $limit }])',createProject:'session.WithTransaction: projects.insertOne + columns.insertMany(4 defaults) + memberships.insertOne(Owner)',listInvites:'db.invitations.find({ email: me.email, status: "Pending" })',acceptInv:'db.invitations.updateOne({ _id, status: "Pending" }, { $set: { status: "Accepted" } }) + memberships.insertOne',declineInv:'db.invitations.updateOne({ _id }, { $set: { status: "Declined" } })',
+ board:'db.columns.aggregate([{ $match: { projectId } }, { $lookup: { from: "tasks", ... } }, { $sort: { position: 1 } }])',createTask:'db.projects.findOneAndUpdate({ _id }, { $inc: { counter: 1 } }) -> tasks.insertOne({ key: "WEB-8", position: last + 1024 })',moveTask:'db.tasks.updateOne({ _id, version }, { $set: { columnId, position: (prev + next) / 2 }, $inc: { version: 1 } })',getTask:'db.tasks.findOne({ _id }) // ETag = version',patchTask:'db.tasks.updateOne({ _id, version }, { $set: { ...changedFields }, $inc: { version: 1 } })',deleteTask:'session.WithTransaction: tasks.deleteOne + comments.deleteMany + gridfs.delete(files)',dupTask:'db.tasks.insertOne({ ...copy, version: 1 })',archTask:'db.tasks.updateOne({ _id }, { $set: { archived: true } })',
+ addCheck:'db.tasks.updateOne({ _id }, { $push: { checklist: { id, text, isDone: false } } })',patchCheck:'db.tasks.updateOne({ _id, "checklist.id": itemId }, { $set: { "checklist.$.isDone": true } })',delCheck:'db.tasks.updateOne({ _id }, { $pull: { checklist: { id: itemId } } })',listComments:'db.comments.find({ taskId, _id: { $lt: cursor } }).sort({ _id: -1 }).limit(20)',addComment:'db.comments.insertOne({ taskId, body, mentionIds }) + notifications.insertMany(mentions)',delComment:'db.comments.deleteOne({ _id, authorId: me })',upload:'gridfs.UploadFromStreamAsync(name, stream, { metadata: { taskId, uploadedBy } })',download:'gridfs.OpenDownloadStreamAsync(fileId) -> File(stream, contentType)',taskAct:'db.activity.find({ taskId }).sort({ _id: -1 }).limit(30)',userSearch:'db.users.find({ _id: { $in: memberIds }, displayName: /^q/i }).limit(10)',
+ addCol:'db.columns.insertOne({ projectId, name, position: last + 1024 })',putCol:'db.columns.updateOne({ _id }, { $set: { name, wipLimit, isDone } })',delCol:'session.WithTransaction: tasks.updateMany({ columnId }, { $set: { columnId: target } }) + columns.deleteOne',
+ dashSummary:'db.tasks.aggregate([{ $match }, { $facet: { total: [...], completed: [...], overdue: [...] } }])',dashStatus:'db.tasks.aggregate([{ $match }, { $group: { _id: "$columnId", count: { $sum: 1 } } }])',dashAssignee:'db.tasks.aggregate([{ $unwind: "$assigneeIds" }, { $group: { _id: "$assigneeIds", open: { $sum: ... } } }])',dashTrend:'db.tasks.aggregate([{ $match: { completedAt: { $gte: since } } }, { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$completedAt" } }, n: { $sum: 1 } } }])',dashOverdue:'db.tasks.find({ projectId, dueDate: { $lt: today }, isDone: false }).limit(10)',
+ members:'db.memberships.aggregate([{ $match: { projectId } }, { $lookup: { from: "users", ... } }])',invite:'db.invitations.insertOne({ projectId, email, role, expiresAt }) // unique (projectId, email, pending)',setRole:'db.memberships.updateOne({ projectId, userId }, { $set: { role } })',rmMember:'db.memberships.deleteOne + tasks.updateMany({ assigneeIds: userId }, { $pull: { assigneeIds: userId } })',putProject:'db.projects.updateOne({ _id, version }, { $set: { name, description, color }, $inc: { version: 1 } })',archProject:'db.projects.updateOne({ _id }, { $set: { isArchived: true } })',delProject:'session.WithTransaction: tasks, columns, comments, labels, memberships, projects .deleteMany/One',labels:'db.labels.find({ projectId })',addLabel:'db.labels.insertOne({ projectId, name, color }) // unique (projectId, name)',delLabel:'labels.deleteOne + tasks.updateMany({ labelIds: id }, { $pull: { labelIds: id } })',projAct:'db.activity.find({ projectId }).sort({ _id: -1 }).limit(30)',
+ myTasks:'db.tasks.find({ assigneeIds: me, archived: false }).sort({ dueDate: 1 })',notifs:'db.notifications.find({ userId: me }).sort({ createdAt: -1 }).skip().limit()',readN:'db.notifications.updateOne({ _id, userId: me }, { $set: { read: true } })',readAll:'db.notifications.updateMany({ userId: me, read: false }, { $set: { read: true } })',
+ putMe:'db.users.updateOne({ _id: me }, { $set: { displayName, preferences } })',putPw:'users.updateOne({ _id }, { $set: { passwordHash } }) + refreshTokens.updateMany({ userId, tokenHash: { $ne: current } }, { $set: { revokedAt } })',sessions:'db.refreshTokens.aggregate([{ $match: { userId, revokedAt: null } }, { $group: { _id: "$family", ... } }])',revokeSess:'db.refreshTokens.updateMany({ userId, family }, { $set: { revokedAt: now } })',
+ adminUsers:'db.users.find(filter).sort({ createdAt: -1 }).skip().limit()',adminRole:'if demoting: countDocuments({ role: "Admin" }) > 1, then users.updateOne',adminStatus:'db.users.updateOne({ _id }, { $set: { isActive } }) + refreshTokens.updateMany(revoke)',adminStats:'Promise.all([users.countDocuments, projects.countDocuments, tasks.countDocuments])'};
+
+
+A('adminProjects','GET','/admin/projects','AdminService.projects()','?search&status&page','200 Paged<AdminProject>','403');
+A('adminAudit','GET','/admin/audit-log','AuditService.list()','?actor&event&result&from&to&page','200 Paged<AuditEntry>','403');
+A('adminJobs','GET','/admin/jobs','JobAdminService.list()','-','200 Job[] { name, schedule, state, lastRun, nextRun }','403');
+A('runJob','POST','/admin/jobs/{name}/run','JobAdminService.run()','-','202 Accepted','403 - 409 ALREADY_RUNNING');
+A('health','GET','/admin/health','HealthService.get()','-','200 HealthReport { status, checks[], metrics }','403');
+A('adminRevoke','POST','/admin/users/{id}/revoke-sessions','AdminService.revokeSessions()','-','204','403 - 404');
+A('adminReset','POST','/admin/users/{id}/send-password-reset','AdminService.sendPasswordReset()','-','202','403 - 404 - 409 ACCOUNT_DEACTIVATED');
+A('adminSettingsGet','GET','/admin/settings','SettingsService.get()','-','200 PlatformSettings','403');
+A('adminSettingsPut','PUT','/admin/settings','SettingsService.save()','{ allowRegistration, passwordMinLength, lockoutThreshold, ... }','200 PlatformSettings (+ audit entry)','400 - 403');
+Object.assign(SV,{adminProjects:'db.projects.aggregate([{ $lookup: { from: "tasks", ... } }, { $project: { name, key, ownerId, taskCount } }])',adminAudit:'db.audit.find(filter).sort({ at: -1 }).skip().limit() // append-only collection',adminJobs:'in-memory registry of IHostedService instances + db.jobRuns.find().sort({ at: -1 })',runJob:'channel.Writer.WriteAsync(JobRequest) -> BackgroundService picks it up',adminRevoke:'db.refreshTokens.updateMany({ userId, revokedAt: null }, { $set: { revokedAt: now } }) + audit.insertOne',adminReset:'db.passwordResets.insertOne({ userId, tokenHash, expiresAt }) -> email queue',health:'ping db.runCommand({ ping: 1 }), disk usage, SMTP connect, hub connection count',adminSettingsGet:'db.settings.findOne({ _id: "platform" })',adminSettingsPut:'db.settings.updateOne({ _id: "platform" }, { $set: { ... } }) + audit.insertOne'});
+
+/* ---------- Angular route table ---------- */
+const R=[];
+const route_=(path,comp,o)=>{const keys=[];const re=new RegExp('^'+path.replace(/:(\w+)/g,(m,k)=>{keys.push(k);return '([^/]+)'})+'$');R.push({path,comp,re,keys,guards:[],resolve:[],lazy:'',api:[],note:'',...o})};
+
+/* ---------- data ---------- */
+const today=new Date();const dd=n=>{const d=new Date(today);d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+let uid=100;const nid=()=>'x'+(++uid);
+const PAL=['#6366f1','#ec4899','#10b981','#f59e0b','#0ea5e9','#f43f5e'];
+const users=[{id:'u1',name:'Alex Morgan',email:'alex@example.com',role:'Admin',color:PAL[0],active:true},{id:'u2',name:'Sam Rivera',email:'sam@example.com',role:'User',color:PAL[1],active:true},{id:'u3',name:'Priya Nair',email:'priya@example.com',role:'User',color:PAL[2],active:true},{id:'u4',name:'Jon Weber',email:'jon@example.com',role:'User',color:PAL[3],active:false}];
+let me=null;const U=id=>users.find(u=>u.id===id);
+const ini=n=>n.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase();
+const av=(id,l)=>{const u=U(id);return u?`<span class="av ${l?'l':''}" style="background:${u.color}" title="${esc(u.name)}">${ini(u.name)}</span>`:''};
+const std=()=>[{id:'c1',name:'To Do',wip:null,done:false,color:'#94a3b8'},{id:'c2',name:'In Progress',wip:3,done:false,color:'#4c9aff'},{id:'c3',name:'In Review',wip:null,done:false,color:'#a78bfa'},{id:'c4',name:'Done',wip:null,done:true,color:'#22a06b'}];
+const projects=[
+ {id:'p1',key:'WEB',name:'Website Redesign',desc:'New marketing site and design system.',color:PAL[0],archived:false,owner:'u1',members:[['u1','Owner'],['u2','Manager'],['u3','Member'],['u4','Viewer']],cols:std(),labels:[{id:'l1',name:'Bug',color:'#e5484d'},{id:'l2',name:'Feature',color:'#1c7ed6'},{id:'l3',name:'Design',color:'#7048e8'},{id:'l4',name:'Docs',color:'#0e8aa6'}],counter:7},
+ {id:'p2',key:'MOB',name:'Mobile App',desc:'iOS and Android client.',color:PAL[1],archived:false,owner:'u2',members:[['u2','Owner'],['u1','Member']],cols:std(),labels:[{id:'l5',name:'Bug',color:'#e5484d'}],counter:2},
+ {id:'p3',key:'Q1',name:'Q1 Campaign',desc:'Finished campaign.',color:PAL[4],archived:true,owner:'u1',members:[['u1','Owner']],cols:std(),labels:[],counter:0}];
+const P=id=>projects.find(p=>p.id===id);
+const T=(n,p,c,t,pri,as,lb,due,x={})=>({id:'t'+(p==='p1'?n:n+10),key:P(p).key+'-'+n,p,c,title:t,desc:'',pri,as,lb,due,est:null,ver:1,archived:false,chk:[],cm:[],att:[],act:[{at:'2 days ago',who:'u1',msg:'created this task'}],...x});
+let tasks=[
+ T(1,'p1','c1','Design new landing page hero','high',['u3'],['l3'],dd(3),{est:6,desc:'Hero with headline, subline, CTA and illustration.\nSee design system tokens.',chk:[{id:'k1',text:'Wireframe',done:true},{id:'k2',text:'High-fidelity mock',done:false},{id:'k3',text:'Review with marketing',done:false}],cm:[{id:'m1',who:'u2',text:'@Priya can we get two variants?',at:'1 day ago'}],att:[{name:'hero-v1.png',size:'412 KB'}]}),
+ T(2,'p1','c1','Write content for About page','low',[],['l4'],dd(10)),
+ T(3,'p1','c2','Fix broken nav on mobile Safari','urgent',['u2'],['l1'],dd(-2),{chk:[{id:'k4',text:'Reproduce',done:true},{id:'k5',text:'Patch CSS',done:false}]}),
+ T(4,'p1','c2','Implement contact form API','medium',['u2','u1'],['l2'],dd(1)),
+ T(5,'p1','c2','Set up analytics events','medium',['u1'],['l2'],dd(5)),
+ T(6,'p1','c3','Accessibility audit','high',['u3'],[],dd(-1)),
+ T(7,'p1','c4','Choose color palette','low',['u3'],['l3'],dd(-6)),
+ T(1,'p2','c1','Push notifications spike','medium',['u2'],['l5'],dd(7)),T(2,'p2','c2','Login screen','high',['u1'],[],dd(2))];
+let notifs=[{id:'n1',type:'TaskAssigned',title:'Sam assigned you WEB-4',body:'Implement contact form API',un:true,at:'5 min ago',p:'p1',t:'t4'},{id:'n2',type:'Mentioned',title:'Sam mentioned you in WEB-1',body:'"@Priya can we get two variants?"',un:true,at:'1 day ago',p:'p1',t:'t1'},{id:'n3',type:'DueSoon',title:'WEB-4 is due tomorrow',body:'Implement contact form API',un:true,at:'3 hours ago',p:'p1',t:'t4'},{id:'n4',type:'Overdue',title:'WEB-3 is overdue',body:'Fix broken nav on mobile Safari',un:false,at:'2 days ago',p:'p1',t:'t3'},{id:'n5',type:'ProjectInvitation',title:'You were added to Mobile App',body:'Role: Member',un:false,at:'1 week ago',p:'p2'}];
+let invites=[{id:'i1',project:'Design Ops',by:'Priya Nair',role:'Member'}];let pendingInv=[{email:'newhire@example.com',role:'Member',expires:'in 6 days'}];
+let F={q:'',as:'',pri:'',lb:'',od:false};const PRI=['low','medium','high','urgent'];
+const myRole=p=>(p.members.find(m=>m[0]===me.id)||[0,me.role==='Admin'?'Admin':null])[1];
+const canEdit=p=>['Owner','Manager','Member','Admin'].includes(myRole(p));const canManage=p=>['Owner','Manager','Admin'].includes(myRole(p));
+const colOf=t=>P(t.p).cols.find(c=>c.id===t.c);const overdue=t=>t.due&&t.due<dd(0)&&!colOf(t).done;
+
+/* ---------- API console ---------- */
+let logs=[];const fill=(p,v=[])=>{let i=0;return p.replace(/\{(\w+)\}/g,(m)=>v[i]!==undefined?v[i++]:m)};
+const MC={GET:'#10b981',POST:'#3b82f6',PUT:'#f59e0b',PATCH:'#8b5cf6',DELETE:'#f43f5e',WS:'#d946ef'};
+function call(key,vals=[],o={}){const a=API[key];if(!a)return;const st=o.status||(parseInt(a.res)||200);
+ logs.unshift({t:new Date().toLocaleTimeString([], {hour12:false}),m:a.m,p:fill(a.p,vals),st,ms:30+Math.floor(Math.random()*150),a,key,open:false,req:o.req});if(logs.length>80)logs.pop();drawLog();flash(key)}
+function srvInfo(a,key){const m=(a.ng||'').match(/^(\w+?)Service\.(\w+)/);return m?{ctl:m[1]+'Controller.'+m[2][0].toUpperCase()+m[2].slice(1),svc:m[1]+'Service',repo:m[1]+'Repository'}:{ctl:key==='hub'?'BoardHub.OnConnectedAsync':'Endpoint handler',svc:'Service',repo:'Repository'}}
+function pipeHtml(key,a){const s=srvInfo(a,key),pub=['login','register','forgot','refresh'].includes(key);const steps=['CorrelationId','ExceptionHandler','RateLimiter','CORS','Authentication','Authorization'].filter(x=>!(pub&&/^Auth/.test(x)));
+ return `<span class="pipe">${steps.map(x=>`<i>${x}</i><u>&rsaquo;</u>`).join('')}<i class="hot">${s.ctl}</i><u>&rsaquo;</u><i>${s.svc}</i><u>&rsaquo;</u><i>${s.repo}</i><u>&rsaquo;</u><i class="db">MongoDB</i></span>`}
+function drawLog(){$('#dockN').textContent=logs.length+' calls';$('#dockBody').innerHTML=logs.map((l,i)=>`<div class="lr" data-li="${i}"><span style="opacity:.6">${l.t}</span><span class="m" style="background:${MC[l.m]}">${l.m}</span><span>${esc(l.p)} <span style="opacity:.45">${esc(l.a.ng)}</span></span><span class="${l.st<400?'s2':'s4'}">${l.st}</span><span style="opacity:.6">${l.ms} ms</span></div>${l.open?`<div class="ld">REQUEST   ${esc(l.req||l.a.req)}\nRESPONSE  ${esc(l.st<400?l.a.res:l.a.err)}\nERRORS    ${esc(l.a.err)}\nSERVER    ${pipeHtml(l.key,l.a)}${SV[l.key]?'\nMONGO     '+esc(SV[l.key]):''}</div>`:''}`).join('')||'<div style="padding:10px 18px;opacity:.6">Click around the app. Every action that would hit the API shows up here.</div>'}
+$('#dockBody').addEventListener('click',e=>{const r=e.target.closest('[data-li]');if(r){logs[+r.dataset.li].open^=1;drawLog()}});
+$('#dockClr').onclick=e=>{e.stopPropagation();logs=[];drawLog()};
+$('#dockH').onclick=()=>{document.body.classList.toggle('dock-min');$('#dockMin').textContent=document.body.classList.contains('dock-min')?'expand':'minimise'};
+
+/* ---------- annotation overlay: API pins, Angular boxes, Concept pills ---------- */
+const ov=$('#ov'),tip=$('#tip');let pins=[],tags=[],running=false;
+const shortP=p=>p.length>34?p.slice(0,33)+'...':p;
+const anyOn=()=>$('#tApi').checked||$('#tNg').checked;
+function rebuild(){ov.innerHTML='';pins=[];tags=[];const api=$('#tApi').checked,ng=$('#tNg').checked;
+ if(api){const seen={};$$('[data-api]').forEach(el=>{const once=el.hasAttribute('data-once');
+  const items=el.dataset.api.split(' ').filter(k=>API[k]&&!(once&&seen[k])).map(k=>{if(once)seen[k]=1;const a=API[k],b=document.createElement('div');b.className='pin';b.dataset.k=k;b.innerHTML=`<b style="background:${MC[a.m]}">${a.m}</b><span>${esc(shortP(a.p))}</span>`;b.onmouseenter=()=>showTip(b,k);b.onmouseleave=()=>tip.style.display='none';ov.append(b);return b});
+  if(items.length)pins.push({el,items})})}
+ if(ng){const seen={};$$('[data-ng]').forEach(el=>{const [sel,cls,io]=el.dataset.ng.split('|');const box=document.createElement('div');box.className='ngbox';if(!seen[sel]){seen[sel]=1;const l=document.createElement('div');l.className='nglabel';l.innerHTML=`&lt;${sel}&gt;<em>${cls}</em>${io?`<u>${esc(io)}</u>`:''}`;box.append(l)}ov.append(box);tags.push({el,box})})}
+ if(anyOn()&&!running){running=true;requestAnimationFrame(loop)}}
+function vis(el,r){if(r.width<2||r.height<2||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)return false;
+ const x=Math.min(Math.max(r.left+Math.min(r.width/2,60),1),innerWidth-1),y=Math.min(Math.max(r.top+Math.min(r.height/2,14),1),innerHeight-1);const t=document.elementFromPoint(x,y);return !!t&&(el.contains(t)||t.contains(el)&&t===document.body)}
+function loop(){if(!anyOn()){running=false;return}
+ const cs=getComputedStyle(document.body),lim=parseInt(cs.getPropertyValue('--devtop'))||38,dk=parseInt(cs.getPropertyValue('--dockh'))||0;
+ for(const p of pins){const r=p.el.getBoundingClientRect(),v=vis(p.el,r);let x=r.right-2;
+  for(let i=p.items.length-1;i>=0;i--){const b=p.items[i];if(!v){b.style.display='none';continue}b.style.display='flex';const w=b.offsetWidth;x-=w+4;b.style.left=Math.max(x+2,4)+'px';b.style.top=Math.max(r.top-9,lim+2)+'px'}}
+ for(const t of tags){const r=t.el.getBoundingClientRect(),v=vis(t.el,r)&&r.width>12;t.box.style.display=v?'block':'none';if(v){t.box.style.left=r.left-2+'px';t.box.style.top=r.top-2+'px';t.box.style.width=r.width+4+'px';t.box.style.height=r.height+4+'px'}}
+ requestAnimationFrame(loop)}
+function placeTip(b){const r=b.getBoundingClientRect();tip.style.display='block';tip.style.left=Math.min(Math.max(r.left,8),innerWidth-380)+'px';tip.style.top=(r.bottom+8+tip.offsetHeight>innerHeight?Math.max(r.top-tip.offsetHeight-8,8):r.bottom+8)+'px'}
+function showTip(b,k){const a=API[k];tip.className='';tip.innerHTML=`<h5><span style="color:${MC[a.m]}">${a.m}</span> ${esc(a.p)}</h5><div class="k">Angular</div><code>${esc(a.ng)}</code><div class="k">Request</div>${esc(a.req)}<div class="k">Response</div>${esc(a.res)}<div class="k">Errors</div>${esc(a.err)}${SV[k]?`<div class="k">MongoDB</div><code>${esc(SV[k])}</code>`:''}`;placeTip(b)}
+function flash(k){$$('#ov .pin').forEach(p=>{if(p.dataset.k===k){p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),1300)}})}
+let rt;const sched=()=>{clearTimeout(rt);rt=setTimeout(rebuild,40)};
+const mo=new MutationObserver(sched);['#main','#gtop','#dw','#mc','#authcard'].forEach(s=>mo.observe($(s),{childList:true,subtree:true}));
+function setToggles(){const a=$('#tApi').checked,n=$('#tNg').checked;document.body.classList.toggle('api-on',a);document.body.classList.toggle('ng-on',n);$('#lgApi').style.display=a?'inline-flex':'none';$('#lgNg').style.display=n?'inline-flex':'none';drawLog();rebuild()}
+$('#tApi').onchange=setToggles;$('#tNg').onchange=setToggles;
+addEventListener('resize',sched);
+
+/* ---------- helpers ---------- */
+function toast(m,k=''){const d=document.createElement('div');d.className='toast '+k;d.textContent=m;$('#toasts').append(d);setTimeout(()=>d.remove(),3800)}
+function modal(h){$('#mc').innerHTML=h;$('#modal').style.display='flex'}function closeModal(){$('#modal').style.display='none'}
+function confirmM(title,msg,ok,fn,danger=true){modal(`<div data-ng="app-confirm-dialog|ConfirmDialogComponent|in: title, message"><h3>${title}</h3><p style="color:var(--mute)">${msg}</p><div class="row"><span class="sp"></span><button class="btn" data-act="closeM">Cancel</button><button class="btn ${danger?'d':'p'}" id="okb">${ok}</button></div></div>`);$('#okb').onclick=()=>{closeModal();fn()}}
+const bump=t=>t.ver++;const logT=(t,m)=>t.act.unshift({at:'just now',who:me.id,msg:m});
+const validEmail=v=>/^\S+@\S+\.\S+$/.test(v);const PW=/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*\W).{8,}$/;
+const go=h=>{location.hash='#'+h};
+
+/* ---------- routes ---------- */
+route_('/login','LoginPageComponent',{guards:['guestGuard'],lazy:'auth.routes.ts',api:['login'],view:()=>showAuth('login')});
+route_('/register','RegisterPageComponent',{guards:['guestGuard'],lazy:'auth.routes.ts',api:['register'],view:()=>showAuth('register')});
+route_('/forgot-password','ForgotPasswordPageComponent',{guards:['guestGuard'],lazy:'auth.routes.ts',api:['forgot'],view:()=>showAuth('forgot')});
+route_('/projects','ProjectsPageComponent',{guards:['authGuard'],lazy:'projects.routes.ts',api:['listProjects','listInvites'],view:()=>showProjects()});
+route_('/projects/:projectId/board','BoardPageComponent',{guards:['authGuard','projectMemberGuard'],resolve:['project'],lazy:'projects.routes.ts (child of ProjectShellComponent)',api:['board','hub'],view:p=>showProject(p.projectId,'board')});
+route_('/projects/:projectId/tasks/:taskId','TaskDrawerComponent',{guards:['authGuard','projectMemberGuard'],resolve:['project','task'],lazy:'child route of board (opens drawer)',api:['getTask','listComments','listAtt','taskAct'],view:p=>{showProject(p.projectId,'board');openTask(p.taskId)}});
+route_('/projects/:projectId/dashboard','DashboardPageComponent',{guards:['authGuard','projectMemberGuard'],resolve:['project'],lazy:'dashboard.routes.ts',api:['dashSummary','dashStatus','dashAssignee','dashTrend','dashOverdue'],view:p=>showProject(p.projectId,'dashboard')});
+route_('/projects/:projectId/members','MembersPageComponent',{guards:['authGuard','projectMemberGuard'],resolve:['project'],lazy:'projects.routes.ts',api:['members','pending'],view:p=>showProject(p.projectId,'members')});
+route_('/projects/:projectId/settings','ProjectSettingsPageComponent',{guards:['authGuard','projectManagerGuard'],resolve:['project'],lazy:'projects.routes.ts',api:['labels','projAct'],view:p=>showProject(p.projectId,'settings')});
+route_('/my-tasks','MyTasksPageComponent',{guards:['authGuard'],lazy:'me.routes.ts',api:['myTasks'],view:()=>showMy()});
+route_('/notifications','NotificationsPageComponent',{guards:['authGuard'],lazy:'me.routes.ts',api:['notifs'],view:()=>showNotifs()});
+route_('/account','AccountPageComponent',{guards:['authGuard'],lazy:'me.routes.ts',api:['me','sessions'],view:()=>showAccount()});
+route_('/admin/users','AdminUsersPageComponent',{guards:['authGuard','adminGuard'],lazy:'admin.routes.ts',api:['adminUsers','adminStats'],view:()=>showAdmin()});
+route_('/dev/routes','RouteMapPageComponent',{guards:['authGuard'],lazy:'(mock only)',api:[],view:()=>showRouteMap()});
+route_('/dev/states','StatesGalleryPageComponent',{guards:['authGuard'],lazy:'(mock only)',api:[],view:()=>showStates()});
+const NF={path:'**',comp:'NotFoundPageComponent',guards:[],resolve:[],lazy:'',api:[],note:'wildcard route'};
+let current=null,returnUrl=null;
+function path(){return (location.hash.replace(/^#/,'')||'/').split('?')[0]}
+function routeInfo(r,pt,note){const g=r.guards.length?r.guards.join(' , '):'none';const sp=n=>`<span class="rk">${n}</span><span class="rv">`;
+ $('#routeinfo').innerHTML=`${sp('url')}${esc(pt)}</span>${sp('route')}${esc(r.path)}</span>${sp('component')}${esc(r.comp)}</span>${sp('canActivate')}${esc(g)}</span>${r.resolve.length?sp('resolve')+esc(r.resolve.join(' , '))+'</span>':''}${r.lazy?sp('loaded from')+esc(r.lazy)+'</span>':''}${note?sp('note')+esc(note)+'</span>':''}`}
+function router(){const pt=path();if(pt==='/'){go(me?'/projects':'/login');return}
+ let r=null,params={};for(const x of R){const m=pt.match(x.re);if(m){r=x;x.keys.forEach((k,i)=>params[k]=decodeURIComponent(m[i+1]));break}}
+ current=r;
+ if(!r){if(!me){returnUrl=pt;go('/login');return}routeInfo(NF,pt);showApp();showNF();renderSide();return}
+ const pub=['/login','/register','/forgot-password'].includes(r.path);
+ if(!me&&!pub){returnUrl=pt;toast('authGuard: not signed in, redirecting to /login?returnUrl='+pt);go('/login');return}
+ if(me&&pub){routeInfo(r,pt,'guestGuard redirect');go('/projects');return}
+ closeDrawerUI();routeInfo(r,pt);
+ if(pub){r.view(params);return}
+ showApp();r.view(params);renderSide()}
+window.addEventListener('hashchange',router);
+function showApp(){$('#auth').style.display='none';$('#app').style.display='block'}
+function showNF(){$('#main').innerHTML=`<div class="empty card pad" data-ng="app-not-found|NotFoundPageComponent"><b>404 - Page not found</b>No route matches <code>${esc(path())}</code> (wildcard route **).<br><br><a href="#/projects">Go to projects</a></div>`}
+
+
+/* ---------- auth ---------- */
+function showAuth(tab){$('#auth').style.display='grid';$('#app').style.display='none';const c=$('#authcard');
+ const seg=t=>`<div class="seg"><a class="${t==='login'?'on':''}" href="#/login">Sign in</a><a class="${t==='register'?'on':''}" href="#/register">Create account</a></div>`;
+ if(tab==='login')c.innerHTML=`<div data-ng="app-login-form|LoginFormComponent|out: submitted"><h2 style="font-size:26px">Sign in to TaskForge</h2><div class="sub">Use your work email.</div>${seg('login')}
+  <label class="f">Email</label><input type="email" id="le" value="alex@example.com"><div class="err" id="lee"></div>
+  <label class="f">Password</label><input type="password" id="lp" value="Passw0rd!"><div class="err" id="lpe"></div>
+  <label class="row" style="margin:12px 0"><input type="checkbox" checked><span class="hint">Keep me signed in (refresh cookie, 7 days)</span></label>
+  <button class="btn p" style="width:100%;justify-content:center;height:38px" data-act="login" data-api="login">Sign in</button>
+  <div class="row" style="margin-top:12px"><a href="#/forgot-password">Forgot password?</a></div>
+  <div class="hint" style="margin:18px 0 6px;text-transform:uppercase;letter-spacing:.08em;font-weight:700">Try the demo as</div>
+  <div class="demo"><button class="btn o" data-x4="demoAdmin">${ic('shield',14)} Administrator</button><button class="btn o" data-x4="demoUser">${ic('user',14)} Regular user</button></div>
+  <div class="hint" style="margin-top:14px">5 failed attempts lock the account for 15 minutes (423). Too many requests show a 429 banner.</div></div>`;
+ if(tab==='register')c.innerHTML=`<div data-ng="app-register-form|RegisterFormComponent|out: submitted"><h2 style="font-size:26px">Create your account</h2><div class="sub">Free for small teams.</div>${seg('register')}
+  <label class="f">Display name</label><input type="text" id="rn"><div class="err" id="rne"></div>
+  <label class="f">Email</label><input type="email" id="re"><div class="err" id="ree"></div>
+  <label class="f">Password</label><input type="password" id="rp"><div class="hint">8+ chars with upper, lower, digit and symbol.</div><div class="err" id="rpe"></div>
+  <label class="f">Confirm password</label><input type="password" id="rp2"><div class="err" id="rp2e"></div>
+  <label class="row" style="margin:12px 0"><input type="checkbox" id="rt"><span class="hint">I accept the terms</span></label><div class="err" id="rte"></div>
+  <button class="btn p" style="width:100%;justify-content:center;height:38px" data-act="register" data-api="register">Create account</button></div>`;
+ if(tab==='forgot')c.innerHTML=`<div data-ng="app-forgot-form|ForgotFormComponent"><h2 style="font-size:26px">Reset password</h2><p class="sub">We email a link valid for 30 minutes. You always get the same answer, so nobody can probe which emails exist.</p>
+  <label class="f">Email</label><input type="email" id="fe"><button class="btn p" style="width:100%;justify-content:center;height:38px;margin-top:16px" data-act="forgotGo" data-api="forgot">Send reset link</button><p><a href="#/login">Back to sign in</a></p></div>`}
+function doLogin(email){const u=users.find(x=>x.email===email.toLowerCase());if(!u||!u.active)return false;me=u;call('login');call('me');$('#userB').innerHTML=`${av(me.id)} <span>${esc(me.name)}</span>`;const r=returnUrl;returnUrl=null;go(r&&r!=='/login'?r:'/projects');return true}
+
+
+/* ---------- shell ---------- */
+const TYI={bug:['#e5484d','<circle cx="12" cy="12" r="5" fill="#fff" stroke="none"/>'],story:['#22a06b','<path d="M7 4h10v16l-5-4-5 4z" fill="#fff" stroke="none"/>'],task:['#4c9aff','<path d="M5 12l5 5 9-10"/>']};
+function tico(t,p){const ns=t.lb.map(id=>(p.labels.find(l=>l.id===id)||{}).name),k=ns.includes('Bug')?'bug':ns.includes('Feature')?'story':'task',m=TYI[k];return `<span class="tico" style="background:${m[0]}" title="${k}"><svg viewBox="0 0 24 24">${m[1]}</svg></span>`}
+const PRI4={urgent:['#cd1317','<path d="M5 11l7-7 7 7M5 19l7-7 7 7"/>'],high:['#e5484d','<path d="M5 15l7-7 7 7"/>'],medium:['#f59e0b','<path d="M5 9h14M5 15h14"/>'],low:['#3b82f6','<path d="M5 9l7 7 7-7"/>']};
+const prI=p=>`<span class="pri" title="${p}" style="color:${PRI4[p][0]}"><svg viewBox="0 0 24 24" stroke="currentColor">${PRI4[p][1]}</svg></span>`;
+const lzT=t=>{const pr=P(t.p),c=colOf(t),i=pr.cols.indexOf(c);return `<span class="lz ${c.done?'green':i===0?'':i%2?'blue':'purple'}">${esc(c.name)}</span>`};
+const tcol=(t,p)=>{const ns=t.lb.map(id=>(p.labels.find(l=>l.id===id)||{}).name);return ns.includes('Bug')?'#e5484d':ns.includes('Feature')?'#22a06b':'#4c9aff'};
+function renderSide(){const pt=path(),un=notifs.filter(n=>n.un).length,adm=pt==='/admin'||pt.startsWith('/admin/');
+ document.body.classList.toggle('admin-mode',adm);$('#brandTxt').textContent=adm?'TaskForge':'TaskForge';$('#createB').style.display=adm?'none':'';
+ const mine=projects.filter(p=>!p.archived&&p.members.some(m=>m[0]===me.id));
+ const on=h=>(pt===h||(h!=='/projects'&&pt.startsWith(h)))?'on':'';
+ $('#navL').innerHTML=adm?`<span class="atag">ADMIN CONSOLE</span><div class="nl" onclick="go('/projects')">${ic('arrow',14)} Back to workspace</div>`:
+ `<div class="nl ${on('/my-tasks')}" onclick="go('/my-tasks')">Your work</div>
+  <div class="nl ${pt==='/projects'||pt.startsWith('/projects/')?'on':''}" onclick="go('/projects')">Projects ${ic('chev',13)}<div class="dd"><h6>Recent</h6>${mine.map(p=>`<a href="#/projects/${p.id}/board"><span class="mono" style="--c:${p.color};width:22px;height:22px;font-size:9px">${p.key.slice(0,2)}</span>${esc(p.name)}</a>`).join('')}<hr><a href="#/projects">View all projects</a></div></div>
+  <div class="nl">More ${ic('chev',13)}<div class="dd"><h6>Workspace</h6><a href="#/notifications">${ic('bell',15)} Notifications</a><a href="#/account">${ic('user',15)} My account</a><hr><h6>Developer</h6><a href="#/dev/routes">${ic('map',15)} Angular route map</a><a href="#/dev/states">${ic('alert',15)} UI states</a></div></div>
+  ${me.role==='Admin'?`<div class="nl" onclick="go('/admin')">${ic('shield',15)} Administration</div>`:''}`;
+ $('#roleTag').textContent=`Signed in as ${me.name} (${me.role==='Admin'?'administrator':'user'})`;
+ $('#bellN').textContent=un||'';$('#bellN').style.display=un?'':'none';
+ $('#bellP').innerHTML=`<div class="row" style="padding:8px 14px"><b>Notifications</b><span class="sp"></span><a data-act="readAll" data-api="readAll">Mark all read</a></div>`+notifs.slice(0,5).map(n=>`<div class="it ${n.un?'un':''}" data-act="openN" data-id="${n.id}"><b>${esc(n.title)}</b><div class="hint">${esc(n.body)} - ${n.at}</div></div>`).join('')+`<div class="it" style="text-align:center"><a href="#/notifications">View all</a></div>`;
+ $('#userP').innerHTML=`<div class="it" style="cursor:default"><b>${esc(me.name)}</b><div class="hint">${esc(me.email)}</div><span class="lz ${me.role==='Admin'?'amber':'blue'}" style="margin-top:4px">${me.role==='Admin'?'Administrator':'User'}</span></div><div class="it"><a href="#/account">My account</a></div>${me.role==='Admin'?`<div class="it"><a href="#/${adm?'projects':'admin'}">${adm?'Switch to workspace':'Open admin console'}</a></div>`:''}<div class="it" data-api="logoutAll"><a data-act="logoutAll">Sign out everywhere</a></div><div class="it" data-api="logout"><a data-act="logout">Sign out</a></div>`}
+$('#gtop').querySelector('.gs svg').outerHTML=ic('search',15);$('#bellI').innerHTML=ic('bell',17);$('#createI').innerHTML=ic('plus',14);
+function setTheme(){document.body.classList.toggle('dark');$('#themeB2').innerHTML=ic(document.body.classList.contains('dark')?'sun':'moon',18);rebuild()}
+$('#themeB').onclick=setTheme;$('#themeB2').onclick=setTheme;$('#themeB2').innerHTML=ic('moon',18);
+
+/* ---------- projects ---------- */
+let pf={q:'',arch:false};
+function projectForm(p){return `<label class="f">Name *</label><input type="text" id="pn" maxlength="80" value="${esc(p?.name||'')}"><div class="err" id="pne"></div>
+ <label class="f">Key * (2-5 capital letters, prefix of task ids)</label><input type="text" id="pk" maxlength="5" value="${esc(p?.key||'')}" ${p?'disabled':''}><div class="err" id="pke"></div>
+ <label class="f">Description</label><textarea id="pd" rows="3" maxlength="500">${esc(p?.desc||'')}</textarea>
+ <label class="f">Color</label><div class="row">${PAL.map(c=>`<label><input type="radio" name="pc" value="${c}" ${(p?.color||PAL[0])===c?'checked':''} style="display:none"><span class="av" style="background:${c};margin:0;width:30px;height:30px;cursor:pointer;outline:${(p?.color||PAL[0])===c?'3px solid var(--brand)':'0'};outline-offset:2px"></span></label>`).join('')}</div>`}
+
+function showProjects(){
+ $('#main').innerHTML=`<section data-ng="app-projects-page|ProjectsPageComponent" data-api="listProjects listInvites"><div class="ph"><div><h1 class="pt">Projects</h1><div class="sub">${projects.filter(p=>p.members.some(m=>m[0]===me.id)).length} projects you belong to</div></div><span class="sp"></span></div>
+ ${invites.map(i=>`<div class="banner" data-ng="app-invitation-banner|InvitationBannerComponent|out: accept, decline"><span>${ic('users',16)} <b>${esc(i.by)}</b> invited you to <b>${esc(i.project)}</b> as ${i.role}.</span><span class="sp"></span><span data-api="acceptInv"><button class="btn s p" data-act="accInv" data-id="${i.id}">Accept</button></span><span data-api="declineInv"><button class="btn s" data-act="decInv" data-id="${i.id}">Decline</button></span></div>`).join('')}
+ <div class="toolbar"><div class="gs"><svg class="i"></svg><input type="text" id="pq" placeholder="Filter projects" value="${esc(pf.q)}"></div><label class="row hint"><input type="checkbox" id="pa" ${pf.arch?'checked':''}> Show archived</label><span class="sp"></span><button class="btn p" data-act="newProject" data-api="createProject">${ic('plus',14)} Create project</button></div>
+ <div id="plist"></div></section>`;
+ $$('#main .gs svg').forEach(s=>s.outerHTML=ic('search',15));
+ $('#pq').oninput=e=>{pf.q=e.target.value;plist()};$('#pa').onchange=e=>{pf.arch=e.target.checked;plist()};plist();call('listProjects');call('listInvites')}
+function plist(){const l=projects.filter(p=>p.members.some(m=>m[0]===me.id)||me.role==='Admin').filter(p=>pf.arch?p.archived:!p.archived).filter(p=>(p.name+p.desc+p.key).toLowerCase().includes(pf.q.toLowerCase()));
+ $('#plist').innerHTML=l.length?`<div class="tw" data-ng="app-project-table|ProjectTableComponent|in: projects"><table class="t"><tr><th>Name</th><th>Key</th><th>Type</th><th>Lead</th><th>Members</th><th style="width:200px">Progress</th><th>Your role</th></tr>${l.map(p=>{const ts=tasks.filter(t=>t.p===p.id),dn=ts.filter(t=>colOf(t).done).length,pc=ts.length?Math.round(dn/ts.length*100):0;
+ return `<tr class="hov" onclick="go('/projects/${p.id}/board')" data-ng="app-project-row|ProjectRowComponent|in: project"><td><div class="row"><span class="mono sm" style="--c:${p.color};width:28px;height:28px">${p.key.slice(0,2)}</span><div><a>${esc(p.name)}</a>${p.archived?' <span class="lz">Archived</span>':''}<div class="hint">${esc(p.desc)}</div></div></div></td><td><b>${p.key}</b></td><td class="hint">Software</td><td><div class="row">${av(p.owner)} ${esc(U(p.owner).name)}</div></td><td><span class="row" style="gap:0">${p.members.slice(0,4).map(m=>av(m[0])).join('')}</span></td><td><div class="row"><div class="bar" style="flex:1"><i style="width:${pc}%"></i></div><b style="width:36px;text-align:right">${pc}%</b></div></td><td><span class="lz blue">${myRole(p)||'-'}</span></td></tr>`}).join('')}</table></div>`
+ :`<div class="empty card"><b>No projects here</b>Create your first project to start planning.<br><br><button class="btn p" data-act="newProject">${ic('plus',14)} Create project</button></div>`}
+
+/* ---------- project shell ---------- */
+let curP=null;
+const TABN={board:'board',list:'list',dashboard:'dashboard',members:'members',settings:'settings'};
+function showProject(id,tab){const p=P(id);if(!p){$('#main').innerHTML=`<div class="empty card pad"><b>404 - Project not found</b>The resolver could not load this project.</div>`;return}
+ if(!p.members.some(m=>m[0]===me.id)&&me.role!=='Admin'){$('#main').innerHTML=`<div class="empty card pad"><b>403 - No access</b>projectMemberGuard blocked this route: you are not a member.</div>`;return}
+ if(tab==='settings'&&!canManage(p)){toast('projectManagerGuard: managers only, redirecting to board');go('/projects/'+id+'/board');return}
+ curP=p;const sl=(t,i,l)=>`<a class="sl ${tab===t?'on':''}" href="#/projects/${p.id}/${t}">${ic(i,16)}${l}</a>`;
+ const title={board:p.key+' board',list:'List',dashboard:'Dashboard',members:'Members',settings:'Project settings'}[tab];
+ $('#main').innerHTML=`<div class="pshell" data-ng="app-project-shell|ProjectShellComponent|in: project (resolver)"><nav class="psb" data-ng="app-project-sidebar|ProjectSidebarComponent|in: project"><div class="ph0"><div class="mono" style="--c:${p.color}">${p.key}</div><div><b>${esc(p.name)}</b><span>Software project</span></div></div>
+ <h6>Planning</h6>${sl('board','board','Board')}${sl('list','list','List')}<h6>Reports</h6>${sl('dashboard','chart','Dashboard')}<h6>Project</h6>${sl('members','users','Members')}${canManage(p)?sl('settings','sliders','Settings'):''}</nav>
+ <div class="pmain"><div class="crumb"><a href="#/projects">Projects</a> / <a href="#/projects/${p.id}/board">${esc(p.name)}</a> / <span>${title}</span></div>
+ <div class="ph"><div><h1 class="pt">${title}</h1>${p.archived?'<div class="sub"><span class="lz amber">Archived - read only</span></div>':''}</div><span class="sp"></span>
+ <span class="row" style="gap:0" data-api="members">${p.members.map(m=>av(m[0])).join('')}</span><span class="chip green">2 online</span>${tab==='board'?'<button class="btn s" data-act="simLive">Simulate teammate update</button>':''}</div><div id="pbody"></div></div></div>`;
+ ({board:showBoard,list:showList,dashboard:showDash,members:showMembers,settings:showSettings})[tab](p)}
+function showBoard(p){
+ $('#pbody').innerHTML=`<div class="filters" data-ng="app-board-filters|BoardFiltersComponent|out: filterChange" data-api="board" data-once><div class="gs"><svg class="i"></svg><input type="text" id="fq" placeholder="Search this board" value="${esc(F.q)}"></div>
+ <div class="avf">${p.members.filter(m=>m[1]!=='Viewer').map(m=>`<span class="av l ${F.as===m[0]?'sel':''}" style="background:${U(m[0]).color}" title="${esc(U(m[0]).name)}" data-x4="qfA" data-id="${m[0]}">${ini(U(m[0]).name)}</span>`).join('')}</div>
+ <details class="fm"><summary>${ic('sliders',14)} Filters</summary><div class="fmp"><button class="qf ${F.as===me.id?'on':''}" data-x4="qfMe">Only my issues</button><button class="qf ${F.od?'on':''}" data-x4="qfOd">Overdue</button>
+ <select id="fp" style="width:auto"><option value="">Priority: any</option>${PRI.map(x=>`<option ${F.pri===x?'selected':''}>${x}</option>`).join('')}</select>
+ <select id="fl" style="width:auto"><option value="">Label: any</option>${p.labels.map(l=>`<option value="${l.id}" ${F.lb===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select>
+ <a data-act="clearF">Clear</a></div></details></div><div id="cols" data-ng="app-board|BoardComponent|in: board" data-api="board hub"></div>`;
+ $$('#pbody .gs svg').forEach(s=>s.outerHTML=ic('search',15));
+ $('#fq').oninput=e=>{F.q=e.target.value;cols()};$('#fp').onchange=e=>{F.pri=e.target.value;cols()};$('#fl').onchange=e=>{F.lb=e.target.value;cols()};cols();call('board',[p.id]);call('hub')}
+function showList(p){const ts=tasks.filter(t=>t.p===p.id&&!t.archived);
+ $('#pbody').innerHTML=`<div class="toolbar" data-ng="app-list-toolbar|ListToolbarComponent|out: filter"><div class="gs"><svg class="i"></svg><input type="text" id="lq" placeholder="Search list" value="${esc(F.q)}"></div><span class="sp"></span><span class="hint">${ts.length} issues</span>${canEdit(p)&&!p.archived?`<button class="btn p" data-x4="listNew" data-api="createTask">${ic('plus',14)} Create issue</button>`:''}</div>
+ <div class="tw" data-ng="app-issue-table|IssueTableComponent|in: tasks" data-api="board"><table class="t dense"><tr><th style="width:34px"></th><th style="width:90px">Key</th><th>Summary</th><th style="width:150px">Status</th><th style="width:70px">Priority</th><th>Assignee</th><th>Labels</th><th>Due</th></tr><tbody id="lrows"></tbody></table></div>`;
+ $$('#pbody .gs svg').forEach(s=>s.outerHTML=ic('search',15));$('#lq').oninput=e=>{F.q=e.target.value;lrows(p)};lrows(p);call('board',[p.id])}
+function lrows(p){const ts=tasks.filter(t=>t.p===p.id&&!t.archived&&(!F.q||(t.title+t.key).toLowerCase().includes(F.q.toLowerCase())));
+ $('#lrows').innerHTML=ts.map(t=>`<tr class="hov" data-act="openT" data-id="${t.id}"><td>${tico(t,p)}</td><td><b>${t.key}</b></td><td>${esc(t.title)}</td><td onclick="event.stopPropagation()"><select data-lst="${t.id}" style="height:26px;width:auto;font-weight:700">${p.cols.map(c=>`<option value="${c.id}" ${c.id===t.c?'selected':''}>${esc(c.name)}</option>`).join('')}</select></td><td>${prI(t.pri)}</td><td><span class="row" style="gap:0">${t.as.map(a=>av(a)).join('')||'<span class="hint">Unassigned</span>'}</span></td><td>${t.lb.map(id=>{const l=p.labels.find(x=>x.id===id);return l?`<span class="lbl" style="--c:${l.color};margin:0 3px 0 0">${esc(l.name)}</span>`:''}).join('')}</td><td class="due ${overdue(t)?'od':''}">${t.due||''}</td></tr>`).join('')||'<tr><td colspan="8" class="hint" style="padding:20px">No issues match.</td></tr>';
+ $$('[data-lst]').forEach(s=>s.onchange=e=>{const t=tasks.find(x=>x.id===s.dataset.lst),n=p.cols.find(c=>c.id===e.target.value);t.c=n.id;bump(t);logT(t,'moved to '+n.name);call('moveTask',[t.id],{req:`{ columnId:"${n.id}", version:${t.ver-1} }`});toast(t.key+' moved to '+n.name,'ok');lrows(p)})}
+
+/* ---------- board ---------- */
+const pass=t=>(!F.q||(t.title+t.key).toLowerCase().includes(F.q.toLowerCase()))&&(!F.as||(F.as==='none'?!t.as.length:t.as.includes(F.as)))&&(!F.pri||t.pri===F.pri)&&(!F.lb||t.lb.includes(F.lb))&&(!F.od||overdue(t));
+
+function card(t,p){
+ const l=t.lb.map(id=>p.labels.find(x=>x.id===id)).filter(Boolean)[0];
+ return `<div class="tc" style="--tc:${tcol(t,p)}" draggable="true" data-id="${t.id}" data-act="openT" data-ng="app-task-card|TaskCardComponent|in: task - out: open" data-api="getTask" data-once><div class="t">${esc(t.title)}</div>
+ <div class="meta">${tico(t,p)}<span class="key">${t.key}</span>${prI(t.pri)}${l?`<span class="lbl" style="--c:${l.color}">${esc(l.name)}</span>`:''}${t.due&&overdue(t)?`<span class="due od">${ic('cal',12)} ${t.due.slice(5)}</span>`:''}<span class="sp"></span><span class="row" style="gap:0">${t.as.map(a=>av(a)).join('')}</span></div></div>`}
+
+function cols(){const p=curP;
+ $('#cols').innerHTML=p.cols.map(c=>{const all=tasks.filter(t=>t.p===p.id&&t.c===c.id&&!t.archived),l=all.filter(pass),mx=c.wip&&all.length>c.wip;
+ return `<div class="col" data-col="${c.id}" data-ng="app-board-column|BoardColumnComponent|in: column, tasks - out: drop" data-api="moveTask" data-once><h4><span class="d" style="--cc:${c.color}"></span>${esc(c.name)}<span class="cnt ${mx?'max':''}">${mx?all.length+' / max '+c.wip:all.length}</span><span class="sp"></span>${canManage(p)?`<button class="btn s g ic" data-act="colMenu" data-id="${c.id}" data-api="putCol" data-once>${ic('dots',15)}</button>`:''}</h4>
+ <div>${l.map(t=>card(t,p)).join('')||'<div class="hint" style="padding:10px;text-align:center">Drop issues here</div>'}</div>
+ ${canEdit(p)&&!p.archived?`<div data-addbox="${c.id}"><button class="addc" data-act="addT" data-id="${c.id}" data-api="createTask" data-once>${ic('plus',14)} Create issue</button></div>`:''}</div>`}).join('')+
+ (canManage(p)?`<div class="col" style="background:transparent;border:1px dashed var(--line);min-height:60px;width:200px"><button class="addc" data-act="addCol" data-api="addCol">${ic('plus',14)} Add column</button></div>`:'');
+$$('.tc').forEach(el=>{el.ondragstart=e=>{if(!canEdit(p)||p.archived){e.preventDefault();toast('403 - your role cannot move tasks','bad');return}el.classList.add('drag');e.dataTransfer.setData('text',el.dataset.id)};el.ondragend=()=>el.classList.remove('drag')});
+ $$('.col[data-col]').forEach(el=>{el.ondragover=e=>{e.preventDefault();el.classList.add('over')};el.ondragleave=()=>el.classList.remove('over');
+ el.ondrop=e=>{e.preventDefault();el.classList.remove('over');const t=tasks.find(x=>x.id===e.dataTransfer.getData('text'));if(!t)return;const to=el.dataset.col;if(t.c===to)return;const from=colOf(t).name,tn=p.cols.find(c=>c.id===to);t.c=to;bump(t);logT(t,`moved from ${from} to ${tn.name}`);cols();toast(`${t.key} moved to ${tn.name}`,'ok');call('moveTask',[t.id],{req:`{ columnId:"${to}", version:${t.ver-1} }`})}})}
+
+/* ---------- drawer ---------- */
+let curT=null,dtab='comments';
+function openTask(id){const t=tasks.find(x=>x.id===id);if(!t){toast('404 - task not found (resolver)','bad');go('/projects/'+curP.id+'/board');return}curT=t;curP=P(t.p);dtab='comments';$('#ovl').style.display='block';$('#drawer').classList.add('open');drawer();call('getTask',[t.id]);call('listComments',[t.id]);call('taskAct',[t.id])}
+function closeDrawerUI(){$('#ovl').style.display='none';$('#drawer').classList.remove('open');curT=null}
+function closeDrawer(){closeDrawerUI();if(curP&&path().includes('/tasks/'))go('/projects/'+curP.id+'/board')}
+
+function drawer(){const t=curT,p=P(t.p),ro=!canEdit(p)||p.archived,dis=ro?'disabled':'';
+ $('#dw').innerHTML=`<div data-ng="app-task-drawer|TaskDrawerComponent|in: taskId (route param)" data-api="getTask">
+ <div class="dh2"><span class="crumb" style="margin:0">${tico(t,p)} <a href="#/projects/${p.id}/board">${esc(p.name)}</a> / <b style="color:var(--ink)">${t.key}</b></span><span class="hint">v${t.ver}</span><span class="hint" id="saved"></span><span class="sp"></span><button class="btn s g" data-act="copyLink">${ic('link',13)} Copy link</button><button class="btn s g ic" data-act="closeD">${ic('x',15)}</button></div>
+ <div class="dgrid"><div class="dl">
+ ${ro?`<div class="banner warn">Read only: your role (${myRole(p)||'-'}) cannot edit issues.</div>`:''}
+ <input type="text" class="tt" id="dt" value="${esc(t.title)}" ${dis}><div class="err" id="dte"></div>
+ <label class="f">Description</label><textarea id="ds" rows="5" maxlength="10000" placeholder="Add a description (markdown)" ${dis}>${esc(t.desc)}</textarea>
+ <div data-ng="app-checklist|ChecklistComponent|in: items - out: change" data-api="addCheck patchCheck"><label class="f">Checklist ${t.chk.filter(c=>c.done).length}/${t.chk.length}</label><div class="bar" style="margin-bottom:8px"><i style="width:${t.chk.length?t.chk.filter(c=>c.done).length/t.chk.length*100:0}%"></i></div>
+ ${t.chk.map(c=>`<div class="ck ${c.done?'done':''}"><input type="checkbox" ${c.done?'checked':''} ${dis} data-act="togK" data-id="${c.id}"><span style="flex:1">${esc(c.text)}</span>${ro?'':`<a data-act="delK" data-id="${c.id}" style="color:var(--mute)">${ic('x',13)}</a>`}</div>`).join('')}
+ ${ro?'':`<input type="text" id="nk" placeholder="Add an item and press Enter" maxlength="200" style="margin-top:6px">`}</div>
+ <div class="utabs"><a class="${dtab==='comments'?'on':''}" data-act="dtab" data-v="comments">Comments ${t.cm.length}</a><a class="${dtab==='att'?'on':''}" data-act="dtab" data-v="att">Attachments ${t.att.length}</a><a class="${dtab==='act'?'on':''}" data-act="dtab" data-v="act">History</a></div><div id="dtb"></div></div>
+ <div class="dr"><select id="dc" ${dis}>${p.cols.map(c=>`<option value="${c.id}" ${c.id===t.c?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+ <div class="box" data-ng="app-task-fields|TaskFieldsComponent|out: patch" data-api="patchTask"><h5>Details</h5>
+  <div class="fr"><b>Priority</b><select id="dp" ${dis}>${PRI.map(x=>`<option ${x===t.pri?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div class="fr"><b>Due date</b><input type="date" id="dd" value="${t.due||''}" ${dis}></div>
+  <div class="fr"><b>Estimate (h)</b><input type="number" id="de" min="0" max="999" step="0.5" value="${t.est??''}" ${dis}></div>
+  <div class="fr" data-ng="app-assignee-picker|AssigneePickerComponent|in: members - out: change" data-api="userSearch"><b>Assignees</b><div>${p.members.filter(m=>m[1]!=='Viewer').map(m=>`<span class="chip sel ${t.as.includes(m[0])?'on':''}" data-act="togA" data-id="${m[0]}">${esc(U(m[0]).name)}</span>`).join('')}</div></div>
+  <div class="fr"><b>Labels</b><div>${p.labels.map(l=>`<span class="lbl sel ${t.lb.includes(l.id)?'on':''}" style="--c:${l.color};cursor:pointer" data-act="togL" data-id="${l.id}">${esc(l.name)}</span>`).join('')||'<span class="hint">None yet</span>'}</div></div></div>
+ <div class="hint" style="margin:10px 2px">Created ${t.act[t.act.length-1]?.at||'recently'} by ${esc(U(t.act[t.act.length-1]?.who||'u1').name)}</div>
+ <div class="row wrap" style="margin-top:6px">${ro?'':`<span data-api="dupTask"><button class="btn s o" data-act="dup">${ic('copy',13)} Duplicate</button></span><span data-api="archTask"><button class="btn s o" data-act="archT">${ic('archive',13)} Archive</button></span><span data-api="deleteTask"><button class="btn s d" data-act="delT">${ic('trash',13)} Delete</button></span>`}</div></div></div></div>`;
+ tabBody();
+ const sv=(m,ex)=>{if(ro)return;bump(t);logT(t,m);$('#saved').textContent='Saved';call('patchTask',[t.id],{req:ex||'{ ... , version:'+(t.ver-1)+' }'});cols()};
+ if(!ro){$('#dt').onchange=e=>{const v=e.target.value.trim();if(!v){$('#dte').textContent='Summary is required (400)';e.target.value=t.title;call('patchTask',[t.id],{status:400});return}$('#dte').textContent='';t.title=v;sv('changed the title','{ title }')};
+  $('#dc').onchange=e=>{const n=p.cols.find(c=>c.id===e.target.value).name;t.c=e.target.value;bump(t);logT(t,'moved to '+n);call('moveTask',[t.id],{req:`{ columnId:"${t.c}", version:${t.ver-1} }`});cols();$('#saved').textContent='Saved'};
+  $('#dp').onchange=e=>{t.pri=e.target.value;sv('set priority to '+t.pri,'{ priority }')};$('#dd').onchange=e=>{t.due=e.target.value||null;sv('set the due date','{ dueDate }')};$('#de').onchange=e=>{t.est=e.target.value===''?null:+e.target.value;sv('set the estimate','{ estimateHours }')};$('#ds').onchange=e=>{t.desc=e.target.value;sv('edited the description','{ description }')};
+  $('#nk').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){t.chk.push({id:nid(),text:e.target.value.trim(),done:false});bump(t);logT(t,'added a checklist item');call('addCheck',[t.id]);drawer();cols()}}}}
+function tabBody(){const t=curT,p=P(t.p),ro=!canEdit(p)||p.archived;let h='';
+ if(dtab==='comments'){h=`<div data-ng="app-comment-list|CommentListComponent|in: comments - out: add, remove" data-api="listComments addComment">`+(t.cm.map(c=>`<div class="cm">${av(c.who,1)}<div class="b"><b>${esc(U(c.who).name)}</b> <span class="hint">${c.at}</span><div>${esc(c.text).replace(/@(\w+)/g,'<b style="color:var(--brand)">@$1</b>')}</div>${c.who===me.id?`<a class="hint" data-act="delC" data-id="${c.id}">Delete</a>`:''}</div></div>`).join('')||'<div class="hint">No comments yet.</div>');
+  if(!ro)h+=`<div class="cm">${av(me.id,1)}<div style="flex:1"><textarea id="nc" rows="2" placeholder="Write a comment. Use @name to mention a member."></textarea><button class="btn p s" data-act="addC" style="margin-top:8px">Comment</button></div></div>`;h+='</div>'}
+ if(dtab==='att'){h=`<div data-ng="app-attachment-list|AttachmentListComponent|in: files - out: upload, remove" data-api="listAtt upload">`+(t.att.map((a,i)=>`<div class="row" style="padding:9px 0;border-bottom:1px solid var(--line)">${ic('file',16)}<span class="sp">${esc(a.name)} <span class="hint">${a.size}</span></span><a data-api="download" data-once>Download</a>${ro?'':`<a data-act="delA" data-i="${i}" data-api="delAtt" data-once style="color:var(--danger)">Remove</a>`}</div>`).join('')||'<div class="hint">No files attached.</div>');
+  if(!ro)h+=`<div class="dz" style="margin-top:12px" data-act="upl">${ic('clip',18)}<br>Drop files here or click to upload<div class="hint">10 MB max, 20 per task. png jpg pdf docx xlsx txt zip</div></div>`;h+='</div>'}
+ if(dtab==='act')h=`<div data-ng="app-activity-feed|ActivityFeedComponent|in: items" data-api="taskAct">`+t.act.map(a=>`<div class="row" style="padding:6px 0">${av(a.who)}<span><b>${esc(U(a.who).name)}</b> ${esc(a.msg)} <span class="hint">${a.at}</span></span></div>`).join('')+'</div>';
+ $('#dtb').innerHTML=h}
+
+/* ---------- dashboard ---------- */
+
+function showDash(p){const ts=tasks.filter(t=>t.p===p.id&&!t.archived),dn=ts.filter(t=>colOf(t).done),od=ts.filter(overdue),pc=ts.length?Math.round(dn.length/ts.length*100):0;const mx=Math.max(1,...p.cols.map(c=>ts.filter(t=>t.c===c.id).length));
+ const ba=[...p.members.map(m=>[U(m[0]).name,ts.filter(t=>t.as.includes(m[0])).length]),['Unassigned',ts.filter(t=>!t.as.length).length]];
+ const tr=[2,3,3,5,4,6,7,6,8,9,9,11,12,12],pts=tr.map((v,i)=>[i*41+10,104-v*7.4]);const path_=pts.map((q,i)=>(i?'L':'M')+q[0]+' '+q[1]).join(' ');
+ $('#pbody').innerHTML=`<div data-ng="app-dashboard-page|DashboardPageComponent">
+ <div class="tiles" data-ng="app-stat-grid|StatGridComponent|in: summary" data-api="dashSummary"><div class="tile"><div class="l">Total issues</div><div class="n">${ts.length}</div></div><div class="tile g"><div class="l">Completed</div><div class="n">${dn.length}</div></div><div class="tile r"><div class="l">Overdue</div><div class="n">${od.length}</div></div><div class="tile a"><div class="l">Completion rate</div><div class="n">${pc}%</div></div></div>
+ <div class="g2"><div class="pnl" data-ng="app-donut-chart|DonutChartComponent|in: data" data-api="dashStatus"><h4>Status overview</h4><div class="b row" style="gap:26px">${donut(p.cols.map(c=>({v:ts.filter(t=>t.c===c.id).length,c:c.color})),ts.length)}<div>${p.cols.map(c=>`<div class="row hint" style="margin:6px 0"><span class="dot" style="--c:${c.color}"></span><span style="color:var(--ink);width:90px">${esc(c.name)}</span><b style="color:var(--ink)">${ts.filter(t=>t.c===c.id).length}</b></div>`).join('')}</div></div></div>
+ <div class="pnl" data-ng="app-area-chart|AreaChartComponent|in: series" data-api="dashTrend"><h4>Resolved issues <span class="sp"></span><span class="chip">last 14 days</span></h4><div class="b"><svg viewBox="0 0 560 124" style="width:100%"><defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#818cf8" stop-opacity=".45"/><stop offset="1" stop-color="#818cf8" stop-opacity="0"/></linearGradient></defs>${[30,60,90].map(y=>`<line x1="0" x2="560" y1="${y}" y2="${y}" stroke="var(--line)"/>`).join('')}<path d="${path_} L${pts[pts.length-1][0]} 118 L${pts[0][0]} 118 Z" fill="url(#g1)"/><path d="${path_}" fill="none" stroke="#6366f1" stroke-width="2.5" stroke-linejoin="miter"/>${pts.map((q,i)=>i%3==0||i==pts.length-1?`<rect x="${q[0]-4}" y="${q[1]-4}" width="8" height="8" fill="var(--surface)" stroke="#6366f1" stroke-width="2"/>`:'').join('')}</svg></div></div>
+ <div class="pnl" data-ng="app-bar-list|BarListComponent|in: data" data-api="dashAssignee"><h4>Workload by assignee</h4><div class="b">${ba.map(x=>`<div class="hb"><span class="n">${esc(x[0])}</span><div class="bar"><i style="width:${x[1]/mx*100}%"></i></div><b>${x[1]}</b></div>`).join('')}</div></div>
+ <div class="pnl" data-ng="app-overdue-list|OverdueListComponent|in: tasks" data-api="dashOverdue"><h4>Needs attention</h4><div class="b">${od.map(t=>`<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)">${tico(t,p)}<a href="#/projects/${p.id}/tasks/${t.id}">${t.key}</a><span class="sp">${esc(t.title)}</span><span class="chip red">${t.due.slice(5)}</span></div>`).join('')||'<div class="hint">Nothing overdue.</div>'}</div></div></div></div>`;
+ ['dashSummary','dashStatus','dashAssignee','dashTrend','dashOverdue'].forEach(k=>call(k,[p.id]))}
+function donut(parts,tot){const R=42,C=2*Math.PI*R;let off=0;tot=tot||1;return `<svg viewBox="0 0 120 120" width="140" height="140"><circle cx="60" cy="60" r="${R}" fill="none" stroke="var(--surface3)" stroke-width="16"/>${parts.map(x=>{const len=x.v/tot*C;const s=x.v?`<circle cx="60" cy="60" r="${R}" fill="none" stroke="${x.c}" stroke-width="16" stroke-dasharray="${Math.max(len-1.5,0)} ${C-Math.max(len-1.5,0)}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"/>`:'';off+=len;return s}).join('')}<text x="60" y="63" text-anchor="middle" font-size="24" font-weight="700" fill="var(--ink)">${tot}</text><text x="60" y="77" text-anchor="middle" font-size="8" fill="var(--mute)">ISSUES</text></svg>`}
+/* ---------- members / settings ---------- */
+function showMembers(p){const mg=canManage(p);
+ $('#pbody').innerHTML=`<div data-ng="app-members-page|MembersPageComponent" data-api="members">
+ ${mg?`<div class="card pad" style="margin-bottom:16px" data-ng="app-invite-form|InviteFormComponent|out: invited" data-api="invite"><b>Invite someone</b><div class="row wrap" style="margin-top:10px"><input type="email" id="ie" placeholder="email@example.com" style="max-width:300px"><select id="ir" style="width:auto"><option>Manager</option><option selected>Member</option><option>Viewer</option></select><button class="btn p" data-act="invite">Send invitation</button></div><div class="err" id="iee"></div></div>`:''}
+ <div class="card" data-ng="app-member-table|MemberTableComponent|in: members - out: roleChange, remove"><table class="t"><tr><th>Member</th><th>Email</th><th>Role</th><th></th></tr>${p.members.map((m,i)=>`<tr><td><div class="row">${av(m[0])} ${esc(U(m[0]).name)} ${m[0]===me.id?'<span class="chip">You</span>':''}</div></td><td>${esc(U(m[0]).email)}</td>
+ <td>${mg&&m[1]!=='Owner'?`<span data-api="setRole" data-once><select data-role="${m[0]}" style="width:auto;padding:4px 10px">${['Manager','Member','Viewer'].map(r=>`<option ${r===m[1]?'selected':''}>${r}</option>`).join('')}</select></span>`:`<span class="chip gray">${m[1]}</span>`}</td>
+ <td>${mg&&m[1]!=='Owner'?`<a data-act="rmM" data-id="${m[0]}" data-api="rmMember" data-once style="color:var(--danger)">Remove</a>`:''}${m[0]===me.id&&m[1]!=='Owner'?`<a data-act="leave" data-api="leave" style="color:var(--danger)"> Leave</a>`:''}</td></tr>`).join('')}</table></div>
+ ${mg?`<h3 style="margin:22px 0 8px">Pending invitations</h3><div class="card" data-api="pending"><table class="t">${pendingInv.map((i,x)=>`<tr><td>${esc(i.email)}</td><td>${i.role}</td><td class="hint">expires ${i.expires}</td><td><a data-act="revInv" data-i="${x}" data-api="revoke" data-once>Revoke</a></td></tr>`).join('')||'<tr><td class="hint">None</td></tr>'}</table></div>`:''}
+ <div class="hint" style="margin-top:14px">Owner: everything. Manager: members, columns, labels, settings. Member: create and edit tasks. Viewer: read only.</div></div>`;
+ $$('[data-role]').forEach(s=>s.onchange=e=>{p.members.find(m=>m[0]===s.dataset.role)[1]=e.target.value;toast('Role updated','ok');call('setRole',[p.id,s.dataset.role],{req:`{ role:"${e.target.value}" }`})});call('members',[p.id]);call('pending',[p.id])}
+function showSettings(p){
+ $('#pbody').innerHTML=`<div data-ng="app-project-settings-page|ProjectSettingsPageComponent">
+ <div class="card pad maxw" data-ng="app-project-form|ProjectFormComponent|in: project - out: save" data-api="putProject"><h3 style="margin-bottom:4px">General</h3>${projectForm(p)}<button class="btn p" style="margin-top:16px" data-act="saveP">Save changes</button></div>
+ <div class="card pad maxw" style="margin-top:16px" data-ng="app-label-manager|LabelManagerComponent|in: labels" data-api="labels addLabel"><h3>Labels</h3>${p.labels.map(l=>`<div class="row" style="margin:7px 0"><span class="lbl" style="--c:${l.color};margin:0">${esc(l.name)}</span><span class="sp"></span><a data-act="delL" data-id="${l.id}" data-api="delLabel" data-once style="color:var(--danger)">Delete</a></div>`).join('')||'<div class="hint">No labels.</div>'}
+ <div class="row" style="margin-top:12px"><input type="text" id="nl" placeholder="New label name" maxlength="30"><input type="color" id="nlc" value="#1c7ed6" style="width:46px;height:40px;border:0;background:none"><button class="btn" data-act="addL">Add</button></div></div>
+ <div class="card pad maxw" style="margin-top:16px" data-ng="app-activity-feed|ActivityFeedComponent|in: items" data-api="projAct"><h3>Recent activity</h3>${tasks.filter(t=>t.p===p.id).flatMap(t=>t.act.slice(0,1).map(a=>({...a,k:t.key}))).slice(0,6).map(a=>`<div class="row" style="padding:5px 0">${av(a.who)}<span><b>${a.k}</b> ${esc(U(a.who).name)} ${esc(a.msg)} <span class="hint">${a.at}</span></span></div>`).join('')}</div>
+ ${myRole(p)==='Owner'||me.role==='Admin'?`<div class="danger" data-ng="app-danger-zone|DangerZoneComponent|in: project"><h3 style="color:var(--danger)">Danger zone</h3><div class="row" style="margin-top:8px"><span class="sp hint">${p.archived?'Restore makes the project editable again.':'Archiving makes the project read only. You can restore it.'}</span><span data-api="${p.archived?'restoreProject':'archProject'}"><button class="btn" data-act="archP">${p.archived?'Restore':'Archive'}</button></span></div><div class="row" style="margin-top:12px"><span class="sp hint">Permanently delete this project and all its tasks.</span><span data-api="delProject"><button class="btn d" data-act="delP">Delete project</button></span></div></div>`:''}</div>`;call('labels',[p.id]);call('projAct',[p.id])}
+
+/* ---------- other pages ---------- */
+
+function showMy(){const mine=tasks.filter(t=>t.as.includes(me.id)&&!t.archived),dn=t=>colOf(t).done;
+ const g=[['Overdue',mine.filter(overdue),'red'],['Due this week',mine.filter(t=>!overdue(t)&&!dn(t)&&t.due&&t.due<=dd(7)),'amber'],['Later',mine.filter(t=>!overdue(t)&&!dn(t)&&!(t.due&&t.due<=dd(7))),'gray'],['Done',mine.filter(dn),'green']];
+ $('#main').innerHTML=`<section data-ng="app-my-tasks-page|MyTasksPageComponent" data-api="myTasks"><div class="ph"><div><h1 class="pt">Your work</h1><div class="sub">Issues assigned to you across all projects</div></div></div>
+ <div style="display:grid;grid-template-columns:1fr 300px;gap:20px;align-items:start"><div>${g.map(([n,l,c])=>`<div class="grp"><span>${n}</span><span class="chip ${c}">${l.length}</span></div><div class="tw"><table class="t dense">${l.map(t=>`<tr class="hov" data-act="goT" data-id="${t.id}"><td style="width:34px">${tico(t,P(t.p))}</td><td style="width:80px"><b>${t.key}</b></td><td>${esc(t.title)}</td><td class="hint">${esc(P(t.p).name)}</td><td>${lzT(t)}</td><td>${prI(t.pri)}</td><td class="due ${overdue(t)?'od':''}">${t.due||''}</td></tr>`).join('')||'<tr><td class="hint" style="padding:14px">Nothing here.</td></tr>'}</table></div>`).join('')}</div>
+ <div><div class="pnl"><h4>Your projects</h4><div class="b" style="padding:6px 0">${projects.filter(p=>!p.archived&&p.members.some(m=>m[0]===me.id)).map(p=>`<a class="row" style="padding:8px 14px;color:var(--ink)" href="#/projects/${p.id}/board"><span class="mono sm" style="--c:${p.color}">${p.key.slice(0,2)}</span><span>${esc(p.name)}</span></a>`).join('')}</div></div>
+ <div class="pnl" style="margin-top:12px"><h4>Unread</h4><div class="b" style="padding:6px 0">${notifs.filter(n=>n.un).map(n=>`<div class="it" style="padding:7px 14px;cursor:pointer" data-act="openN" data-id="${n.id}"><b style="font-size:12.5px">${esc(n.title)}</b><div class="hint">${n.at}</div></div>`).join('')||'<div class="hint" style="padding:10px 14px">All caught up.</div>'}</div></div></div></div></section>`;call('myTasks')}
+function showNotifs(){$('#main').innerHTML=`<section data-ng="app-notifications-page|NotificationsPageComponent" data-api="notifs"><div class="ph"><div><h1 class="pt">Notifications</h1><div class="sub">Live updates arrive over SignalR.</div></div><span class="sp"></span><label class="row hint"><input type="checkbox" id="uo"> Unread only</label><span data-api="readAll"><button class="btn" data-act="readAll">Mark all read</button></span></div><div class="card" id="nl2" data-ng="app-notification-list|NotificationListComponent|in: items - out: read, remove" data-api="readN delN" data-once></div></section>`;
+ window.drawN=()=>{const l=notifs.filter(n=>!$('#uo').checked||n.un);$('#nl2').innerHTML=l.map(n=>`<div class="row" style="padding:13px 18px;border-bottom:1px solid var(--line);${n.un?'background:var(--soft)':''}"><span class="chip gray">${n.type}</span><div class="sp" style="cursor:pointer" data-act="openN" data-id="${n.id}"><b>${esc(n.title)}</b><div class="hint">${esc(n.body)} - ${n.at}</div></div><a data-act="delN" data-id="${n.id}" style="color:var(--mute)">${ic('trash',15)}</a></div>`).join('')||'<div class="empty"><b>You are all caught up</b>No notifications.</div>'};$('#uo').onchange=drawN;drawN();call('notifs')}
+function showAccount(){$('#main').innerHTML=`<section data-ng="app-account-page|AccountPageComponent"><div class="ph"><div><h1 class="pt">My account</h1><div class="sub">Profile, security and notifications.</div></div></div>
+ <div class="card pad maxw" data-ng="app-profile-form|ProfileFormComponent|out: save" data-api="putMe"><h3>Profile</h3><div class="row" style="margin-top:10px">${av(me.id,1)}<span data-api="avatar"><button class="btn s" data-act="upl2">Change avatar</button></span><span class="hint">png/jpg, max 2 MB</span></div><label class="f">Display name</label><input type="text" id="an" value="${esc(me.name)}" maxlength="60"><label class="f">Email</label><input type="email" value="${esc(me.email)}" disabled><div class="two"><div><label class="f">Theme</label><select id="at"><option>Light</option><option ${document.body.classList.contains('dark')?'selected':''}>Dark</option></select></div><div><label class="f">Time zone</label><select><option>UTC</option><option>Asia/Kolkata</option><option>Europe/London</option></select></div></div><button class="btn p" style="margin-top:16px" data-act="saveA">Save profile</button></div>
+ <div class="card pad maxw" style="margin-top:16px" data-ng="app-password-form|PasswordFormComponent" data-api="putPw"><h3>Password</h3><label class="f">Current password</label><input type="password" id="cp"><label class="f">New password</label><input type="password" id="np"><label class="f">Confirm new password</label><input type="password" id="np2"><div class="err" id="pwe"></div><button class="btn p" style="margin-top:14px" data-act="savePw">Update password</button><div class="hint" style="margin-top:8px">All other sessions are signed out.</div></div>
+ <div class="card pad maxw" style="margin-top:16px" data-ng="app-notification-prefs|NotificationPrefsComponent" data-api="prefs"><h3>Notification preferences</h3>${['Assigned to a task','Mentioned in a comment','Comment on my task','Due in 24 hours','Overdue','Project invitations'].map(x=>`<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="sp">${x}</span><label class="row hint"><input type="checkbox" checked> In-app</label><label class="row hint"><input type="checkbox" ${x.includes('24')?'checked':''}> Email</label></div>`).join('')}<button class="btn p s" style="margin-top:14px" data-act="savePrefs">Save preferences</button></div>
+ <div class="card pad maxw" style="margin-top:16px" data-ng="app-session-list|SessionListComponent" data-api="sessions"><h3>Active sessions</h3><div class="row" style="padding:8px 0"><span class="sp">Chrome on Windows (this device)</span><span class="chip">Current</span></div><div class="row" style="padding:8px 0"><span class="sp">Safari on iPhone, 3 days ago</span><a data-act="rmS" data-api="revokeSess">Revoke</a></div></div>
+ <div class="danger"><div class="row"><span class="sp"><b style="color:var(--danger)">Deactivate account</b><div class="hint">Your tasks stay. You can no longer sign in.</div></span><span data-api="deactivate"><button class="btn d" data-act="deact">Deactivate</button></span></div></div></section>`;call('sessions')}
+function showRouteMap(){$('#main').innerHTML=`<section data-ng="app-route-map|RouteMapPageComponent"><div class="ph"><div><h1 class="pt">Angular route map</h1><div class="sub">Every route in the app, its guards and the API calls its page makes.</div></div></div><div class="card" style="overflow:auto"><table class="t"><tr><th>Path</th><th>Component</th><th>canActivate</th><th>resolve</th><th>Lazy file</th><th>API on load</th></tr>
+ ${R.map(r=>`<tr><td style="font-family:Consolas,monospace;font-size:12px"><b>${esc(r.path)}</b></td><td>${r.comp}</td><td>${r.guards.join(', ')||'<span class="hint">none</span>'}</td><td>${r.resolve.join(', ')||'-'}</td><td class="hint">${esc(r.lazy||'-')}</td><td style="font-family:Consolas,monospace;font-size:11px">${r.api.map(k=>`<div><span style="color:${MC[API[k].m]};font-weight:800">${API[k].m}</span> ${esc(API[k].p)}</div>`).join('')||'-'}</td></tr>`).join('')}
+ <tr><td style="font-family:Consolas,monospace"><b>**</b></td><td>NotFoundPageComponent</td><td colspan="4" class="hint">wildcard, shows 404</td></tr></table></div><p class="hint">Interceptors: authInterceptor (adds Bearer token, on 401 calls POST /auth/refresh once and retries), errorInterceptor (toasts 5xx, 429 banner), correlationInterceptor (X-Correlation-Id).</p></section>`}
+function showStates(){$('#main').innerHTML=`<section data-ng="app-states-gallery|StatesGalleryComponent"><div class="ph"><div><h1 class="pt">UI states</h1><div class="sub">Every screen needs these. They map to API outcomes.</div></div></div><div class="grid">
+ <div class="card pad"><b>Loading skeleton</b><div class="skel"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:85%"></div></div>
+ <div class="card pad"><b>Empty</b><div class="empty"><b>No tasks yet</b>Add one to get started.</div></div>
+ <div class="card pad"><b>400 validation</b><label class="f">Title</label><input type="text" style="border-color:var(--danger)"><div class="err">Title is required (max 200 chars).</div></div>
+ <div class="card pad"><b>401 session expired</b><div class="banner warn" style="margin-top:8px">Your session expired. <a>Sign in again</a></div><div class="hint">authInterceptor tries POST /auth/refresh once, then redirects.</div></div>
+ <div class="card pad"><b>403 forbidden</b><div class="empty"><b>You do not have access</b>Ask a project manager.</div></div>
+ <div class="card pad"><b>404 not found</b><div class="empty"><b>Task not found</b>It may have been deleted.</div></div>
+ <div class="card pad"><b>409 edit conflict</b><div class="banner bad" style="margin-top:8px">Someone else changed this task. <a>Reload</a></div></div>
+ <div class="card pad"><b>429 rate limited</b><div class="banner warn" style="margin-top:8px">Too many requests. Try again in 42 seconds.</div></div>
+ <div class="card pad"><b>500 / offline</b><div class="banner bad" style="margin-top:8px">Something went wrong (trace 00-ab12...). <a>Retry</a></div><div class="banner">You are offline.</div></div>
+ <div class="card pad"><b>Toasts</b><div class="row" style="margin-top:8px"><button class="btn s" data-act="t1">Success</button><button class="btn s" data-act="t2">Error</button><button class="btn s" data-act="t3">Live</button></div></div></div></section>`}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');
+ if(!e.target.closest('.pop')&&!e.target.closest('#bellB')&&!e.target.closest('#userB')){$('#bellP').classList.remove('show');$('#userP').classList.remove('show')}
+ if(!el)return;const a=el.dataset.act,id=el.dataset.id,p=curP;
+ const act={
+ login(){let ok=1;const em=$('#le').value,pw=$('#lp').value;$('#lee').textContent='';$('#lpe').textContent='';if(!validEmail(em)){$('#lee').textContent='Enter a valid email.';ok=0}if(!pw){$('#lpe').textContent='Password is required.';ok=0}
+  if(!ok){call('login',[],{status:400});return}if(!doLogin(em)){$('#lpe').textContent='Invalid email or password.';call('login',[],{status:401})}},
+ demoUser(){doLogin('sam@example.com')},
+ register(){let ok=1;['n','e','p','p2','t'].forEach(k=>$('#r'+k+'e').textContent='');if(!$('#rn').value.trim()){$('#rne').textContent='Display name is required.';ok=0}if(!validEmail($('#re').value)){$('#ree').textContent='Enter a valid email.';ok=0}
+  if(!PW.test($('#rp').value)){$('#rpe').textContent='Password does not meet the rules.';ok=0}if($('#rp').value!==$('#rp2').value){$('#rp2e').textContent='Passwords do not match.';ok=0}if(!$('#rt').checked){$('#rte').textContent='You must accept the terms.';ok=0}
+  if(!ok){call('register',[],{status:400});return}if(users.some(u=>u.email===$('#re').value.toLowerCase())){$('#ree').textContent='Email already registered (409).';call('register',[],{status:409});return}
+  users.push({id:nid(),name:$('#rn').value,email:$('#re').value.toLowerCase(),role:'User',color:PAL[4],active:true});call('register');toast('Account created. Verification email sent. Sign in now.','ok');go('/login')},
+ forgotGo(){call('forgot');toast('If that email exists, a reset link was sent (202).','ok');go('/login')},
+ logout(){call('logout');me=null;$('#userP').classList.remove('show');go('/login')},logoutAll(){call('logoutAll');act.logout()},
+ readAll(){call('readAll');notifs.forEach(n=>n.un=false);renderSide();if(window.drawN&&path()==='/notifications')drawN()},
+ openN(){const n=notifs.find(x=>x.id===id);n.un=false;call('readN',[id]);$('#bellP').classList.remove('show');go(n.t?`/projects/${n.p}/tasks/${n.t}`:`/projects/${n.p}/board`)},
+ delN(){call('delN',[id]);notifs=notifs.filter(n=>n.id!==id);renderSide();drawN()},
+ newProject(){modal(`<div data-ng="app-project-form-dialog|ProjectFormDialogComponent|out: create" data-api="createProject"><h3>New project</h3>${projectForm()}<div class="row" style="margin-top:18px"><span class="sp"></span><button class="btn" data-act="closeM">Cancel</button><button class="btn p" data-act="createP">Create project</button></div></div>`)},
+ closeM(){closeModal()},
+ createP(){const n=$('#pn').value.trim(),k=$('#pk').value.trim().toUpperCase();$('#pne').textContent='';$('#pke').textContent='';if(!n){$('#pne').textContent='Name is required.';call('createProject',[],{status:400});return}if(!/^[A-Z]{2,5}$/.test(k)){$('#pke').textContent='Key must be 2-5 capital letters.';call('createProject',[],{status:400});return}if(projects.some(x=>x.key===k)){$('#pke').textContent='Key already in use (409).';call('createProject',[],{status:409});return}
+  const np={id:nid(),key:k,name:n,desc:$('#pd').value,color:document.querySelector('[name=pc]:checked').value,archived:false,owner:me.id,members:[[me.id,'Owner']],cols:std(),labels:[],counter:0};projects.push(np);closeModal();call('createProject');toast('Project created with default columns','ok');go('/projects/'+np.id+'/board')},
+ accInv(){call('acceptInv',[id]);invites=invites.filter(i=>i.id!==id);toast('Invitation accepted','ok');showProjects()},decInv(){call('declineInv',[id]);invites=invites.filter(i=>i.id!==id);showProjects()},
+ clearF(){F={q:'',as:'',pri:'',lb:'',od:false};showBoard(curP)},
+ addT(){const box=document.querySelector(`[data-addbox="${id}"]`);box.innerHTML=`<input type="text" id="qt" placeholder="Task title, Enter to add, Esc to cancel" maxlength="200">`;const i=$('#qt');i.focus();
+  i.onkeydown=ev=>{if(ev.key==='Escape')cols();if(ev.key==='Enter'){const v=i.value.trim();if(!v){i.style.borderColor='var(--danger)';call('createTask',[p.id],{status:400});return}p.counter++;const t={id:nid(),key:p.key+'-'+p.counter,p:p.id,c:id,title:v,desc:'',pri:'medium',as:[],lb:[],due:null,est:null,ver:1,archived:false,chk:[],cm:[],att:[],act:[{at:'just now',who:me.id,msg:'created this task'}]};tasks.push(t);cols();call('createTask',[p.id],{req:`{ title:"${v}", columnId:"${id}" }`});toast(t.key+' created','ok')}}},
+ openT(){if(e.target.closest('[data-act=colMenu]'))return;const t=tasks.find(x=>x.id===id);go(`/projects/${t.p}/tasks/${id}`)},goT(){const t=tasks.find(x=>x.id===id);go(`/projects/${t.p}/tasks/${id}`)},closeD(){closeDrawer()},
+ colMenu(){const c=p.cols.find(x=>x.id===id);modal(`<div data-ng="app-column-dialog|ColumnDialogComponent|in: column - out: save, remove" data-api="putCol"><h3>Column: ${esc(c.name)}</h3><label class="f">Name</label><input type="text" id="cn" value="${esc(c.name)}" maxlength="40"><label class="f">WIP limit (blank = none)</label><input type="number" id="cw" min="1" value="${c.wip||''}"><label class="row" style="margin-top:14px"><input type="checkbox" id="cd" ${c.done?'checked':''}> Tasks here count as completed</label>
+  <div class="row" style="margin-top:18px"><span data-api="delCol"><button class="btn d" data-act="delCol" data-id="${id}">Delete column</button></span><span class="sp"></span><button class="btn" data-act="closeM">Cancel</button><button class="btn p" data-act="saveCol" data-id="${id}">Save</button></div></div>`)},
+ saveCol(){const c=p.cols.find(x=>x.id===id);if(!$('#cn').value.trim())return;c.name=$('#cn').value.trim();c.wip=$('#cw').value?+$('#cw').value:null;c.done=$('#cd').checked;closeModal();cols();call('putCol',[p.id,id])},
+ delCol(){const n=tasks.filter(t=>t.c===id).length;if(p.cols.length<2){toast('A project needs at least one column (409)','bad');call('delCol',[p.id,id],{status:409});return}confirmM('Delete column?',`${n} task(s) move to the first remaining column.`,'Delete',()=>{const to=p.cols.find(x=>x.id!==id).id;tasks.forEach(t=>{if(t.c===id)t.c=to});p.cols=p.cols.filter(x=>x.id!==id);cols();call('delCol',[p.id,id])})},
+ addCol(){modal(`<div data-api="addCol"><h3>New column</h3><label class="f">Name</label><input type="text" id="cn" maxlength="40"><div class="row" style="margin-top:18px"><span class="sp"></span><button class="btn" data-act="closeM">Cancel</button><button class="btn p" data-act="mkCol">Add</button></div></div>`)},
+ mkCol(){const v=$('#cn').value.trim();if(!v)return;p.cols.push({id:nid(),name:v,wip:null,done:false,color:'#0e8aa6'});closeModal();cols();call('addCol',[p.id])},
+ simLive(){const t=tasks.find(x=>x.p===p.id&&!colOf(x).done);if(!t)return;const to=p.cols[(p.cols.findIndex(c=>c.id===t.c)+1)%p.cols.length];t.c=to.id;cols();toast(`Sam moved ${t.key} to ${to.name}  (SignalR TaskMoved)`,'live');call('hub');flash('hub')},
+ togA(){const i=curT.as.indexOf(id);i<0?curT.as.push(id):curT.as.splice(i,1);bump(curT);logT(curT,'changed assignees');call('patchTask',[curT.id],{req:'{ assigneeIds, version }'});drawer();cols()},
+ togL(){const i=curT.lb.indexOf(id);i<0?curT.lb.push(id):curT.lb.splice(i,1);bump(curT);call('patchTask',[curT.id],{req:'{ labelIds, version }'});drawer();cols()},
+ togK(){const c=curT.chk.find(x=>x.id===id);c.done=!c.done;bump(curT);call('patchCheck',[curT.id,id],{req:`{ isDone:${c.done} }`});drawer();cols()},delK(){curT.chk=curT.chk.filter(x=>x.id!==id);call('delCheck',[curT.id,id]);drawer();cols()},
+ dtab(){dtab=el.dataset.v;drawer();if(dtab==='att')call('listAtt',[curT.id]);if(dtab==='act')call('taskAct',[curT.id])},
+ addC(){const v=$('#nc').value.trim();if(!v){toast('Comment cannot be empty','bad');call('addComment',[curT.id],{status:400});return}curT.cm.push({id:nid(),who:me.id,text:v,at:'just now'});logT(curT,'commented');call('addComment',[curT.id],{req:`{ body:"${v.slice(0,30)}" }`});const m=v.match(/@(\w+)/);if(m)toast('Mention notification sent to '+m[1],'ok');drawer();cols()},
+ delC(){curT.cm=curT.cm.filter(c=>c.id!==id);call('delComment',[id]);drawer()},
+ upl(){curT.att.push({name:'document-'+(curT.att.length+1)+'.pdf',size:'1.2 MB'});logT(curT,'attached a file');call('upload',[curT.id]);drawer();cols();toast('Uploaded','ok')},delA(){curT.att.splice(+el.dataset.i,1);call('delAtt',['att']);drawer();cols()},
+ dup(){const c=JSON.parse(JSON.stringify(curT));P(c.p).counter++;c.id=nid();c.key=P(c.p).key+'-'+P(c.p).counter;c.title+=' (copy)';c.ver=1;tasks.push(c);call('dupTask',[curT.id]);toast(c.key+' created','ok');closeDrawer();cols()},
+ archT(){curT.archived=true;call('archTask',[curT.id]);toast('Task archived','ok');closeDrawer();cols()},
+ delT(){confirmM('Delete task?',`${curT.key} and its comments and files will be permanently deleted.`,'Delete',()=>{const t=curT;tasks=tasks.filter(x=>x!==t);call('deleteTask',[t.id]);closeDrawer();cols();toast('Task deleted (204)','ok')})},
+ copyLink(){toast('Link copied: '+location.href,'ok')},
+ invite(){const em=$('#ie').value.trim();$('#iee').textContent='';if(!validEmail(em)){$('#iee').textContent='Enter a valid email.';call('invite',[p.id],{status:400});return}if(p.members.some(m=>U(m[0]).email===em)){$('#iee').textContent='Already a member (409).';call('invite',[p.id],{status:409});return}pendingInv.push({email:em,role:$('#ir').value,expires:'in 7 days'});call('invite',[p.id],{req:`{ email:"${em}", role:"${$('#ir').value}" }`});toast('Invitation sent','ok');showMembers(p)},
+ revInv(){pendingInv.splice(+el.dataset.i,1);call('revoke',[p.id,'inv']);showMembers(p)},
+ rmM(){confirmM('Remove member?','Their tasks stay but become unassigned.','Remove',()=>{p.members=p.members.filter(m=>m[0]!==id);tasks.forEach(t=>t.as=t.as.filter(a=>a!==id));call('rmMember',[p.id,id]);showMembers(p)})},
+ leave(){confirmM('Leave project?','You will lose access.','Leave',()=>{p.members=p.members.filter(m=>m[0]!==me.id);call('leave',[p.id]);go('/projects')})},
+ saveP(){const n=$('#pn').value.trim();if(!n){$('#pne').textContent='Name is required.';call('putProject',[p.id],{status:400});return}p.name=n;p.desc=$('#pd').value;p.color=document.querySelector('[name=pc]:checked').value;call('putProject',[p.id]);toast('Project saved','ok');renderSide()},
+ addL(){const v=$('#nl').value.trim();if(!v)return;if(p.labels.some(l=>l.name.toLowerCase()===v.toLowerCase())){toast('Label already exists (409)','bad');call('addLabel',[p.id],{status:409});return}p.labels.push({id:nid(),name:v,color:$('#nlc').value});call('addLabel',[p.id]);showSettings(p)},
+ delL(){p.labels=p.labels.filter(l=>l.id!==id);tasks.forEach(t=>t.lb=t.lb.filter(x=>x!==id));call('delLabel',[p.id,id]);showSettings(p)},
+ archP(){p.archived=!p.archived;call(p.archived?'archProject':'restoreProject',[p.id]);toast(p.archived?'Project archived':'Project restored','ok');showProject(p.id,'settings');renderSide()},
+ delP(){confirmM('Delete project permanently?',`All ${tasks.filter(t=>t.p===p.id).length} tasks will be deleted. This cannot be undone.`,'Delete forever',()=>{call('delProject',[p.id]);projects.splice(projects.indexOf(p),1);tasks=tasks.filter(t=>t.p!==p.id);go('/projects')})},
+ saveA(){me.name=$('#an')?.value||me.name;if($('#at')&&($('#at').value==='Dark')!==document.body.classList.contains('dark'))setTheme();$('#userB').innerHTML=`${av(me.id)} <span>${esc(me.name)}</span>`;call('putMe');toast('Saved','ok');renderSide()},
+ savePrefs(){call('prefs');toast('Preferences saved','ok')},
+ savePw(){const e=$('#pwe');e.textContent='';if(!$('#cp').value){e.textContent='Current password is required.';call('putPw',[],{status:400});return}if(!PW.test($('#np').value)){e.textContent='New password does not meet the rules.';call('putPw',[],{status:400});return}if($('#np').value!==$('#np2').value){e.textContent='Passwords do not match.';return}call('putPw');toast('Password updated. Other sessions signed out.','ok')},
+ upl2(){call('avatar');toast('Avatar uploaded','ok')},rmS(){call('revokeSess',['s2']);toast('Session revoked','ok')},
+ deact(){confirmM('Deactivate your account?','You will be signed out and cannot sign in again.','Deactivate',()=>{call('deactivate');act.logout()})},
+ togU(){const u=U(id);u.active=!u.active;call('adminStatus',[id],{req:`{ isActive:${u.active} }`});showAdmin()},
+ t1(){toast('Saved successfully','ok')},t2(){toast('Could not save. Try again.','bad')},t3(){toast('Sam updated WEB-4 (live)','live')}};
+ act[a]&&act[a]()});
+$('#bellB').onclick=()=>{$('#bellP').classList.toggle('show');$('#userP').classList.remove('show')};$('#userB').onclick=()=>{$('#userP').classList.toggle('show');$('#bellP').classList.remove('show')};
+$('#ovl').onclick=closeDrawer;$('#modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
+$('#gs').onkeydown=e=>{if(e.key==='Enter'){const q=e.target.value.trim().toLowerCase();if(!q)return;const r=tasks.filter(t=>(t.title+t.key).toLowerCase().includes(q));call('search',[],{req:'?q='+q});
+ modal(`<div data-ng="app-search-results|SearchResultsComponent|in: results" data-api="search"><h3>Results for "${esc(q)}"</h3>${r.map(t=>`<div class="row" style="padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer" onclick="closeModal();go('/projects/${t.p}/tasks/${t.id}')"><span class="chip gray">${t.key}</span><span class="sp">${esc(t.title)}</span><span class="hint">${esc(P(t.p).name)}</span></div>`).join('')||'<div class="empty"><b>No results</b></div>'}<div class="row" style="margin-top:16px"><span class="sp"></span><button class="btn" data-act="closeM">Close</button></div></div>`)}};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();$('#gs').focus()}if(e.key==='Escape'){closeModal();if(curT)closeDrawer()}});
+/* ================= admin console + extra handlers ================= */
+const AUD=[['2 min ago','Alex Morgan','user.role_changed','Jon Weber: Admin to User','10.0.4.21','ok'],['9 min ago','Sam Rivera','task.moved','WEB-4: To Do to In Progress','10.0.4.37','ok'],['21 min ago','system','job.completed','OverdueNotifier created 4 notifications','-','ok'],['44 min ago','unknown','auth.login_failed','unknown@evil.test, 5th attempt, locked for 15 min','203.0.113.9','warn'],['1 h ago','Priya Nair','attachment.uploaded','hero-v1.png (412 KB) on WEB-1','10.0.4.52','ok'],['2 h ago','Sam Rivera','auth.refresh_reuse_detected','Token family f_9a1c revoked','198.51.100.4','bad'],['3 h ago','Alex Morgan','project.archived','Q1 Campaign','10.0.4.21','ok'],['5 h ago','Priya Nair','project.created','Design Ops (OPS)','10.0.4.52','ok'],['yesterday','Alex Morgan','user.deactivated','Jon Weber','10.0.4.21','ok'],['yesterday','system','job.failed','DailyDigestMailer: SMTP timeout after 30 s','-','bad'],['2 days ago','Sam Rivera','task.deleted','WEB-9 and 3 comments','10.0.4.37','ok'],['2 days ago','Priya Nair','auth.password_changed','5 other sessions revoked','10.0.4.52','ok']];
+const JOBS=[['OverdueNotifier','Every 15 min','Idle','2 min ago','1.2 s','in 13 min','Creates Overdue and DueSoon notifications'],['OutboxPublisher','Every 5 s','Running','4 s ago','80 ms','in 1 s','Publishes domain events to SignalR'],['RefreshTokenCleanup','Daily 02:00','Idle','9 h ago','3.4 s','in 15 h','Deletes expired and revoked refresh tokens'],['AttachmentGarbageCollector','Daily 03:00','Idle','8 h ago','5.1 s','in 16 h','Removes GridFS files with no owner'],['InvitationExpirer','Hourly','Idle','31 min ago','0.3 s','in 29 min','Marks pending invitations Expired'],['DailyDigestMailer','Daily 08:00','Failed','3 h ago','30 s','in 21 h','Last error: SMTP timeout']];
+const HC=[['API','Healthy','12 ms','Kestrel, 4 instances'],['MongoDB','Healthy','8 ms','Replica set rs0, primary mongo-1'],['SignalR hub','Healthy','14 connections','/hubs/board'],['GridFS storage','Degraded','62% of 20 GB','Warning above 60%'],['SMTP relay','Unhealthy','timeout 30 s','smtp.example.com:587'],['Background services','Healthy','5 of 6 running','Hosted services']];
+const SET0=[['reg','Allow open registration','Anyone can create an account',1],['verify','Require email verification','Users must verify before sign-in',1],['pw','Minimum password length',8],['lock','Lock account after failed attempts',5],['lockMin','Lockout duration (minutes)',15],['atk','Access token lifetime (minutes)',15],['rtk','Refresh token lifetime (days)',7],['mb','Max attachment size (MB)',10],['maxAtt','Max attachments per issue',20],['rate','Rate limit (requests per minute per user)',100]];
+const SET={};SET0.forEach(s=>SET[s[0]]=s[3]!==undefined?!!s[3]:s[2]);
+let af={q:'',role:'',st:''},auf='';
+const ADM=[['/admin','Overview','home'],['/admin/users','Users','users'],['/admin/projects','Projects','folder'],['/admin/audit','Audit log','file'],['/admin/jobs','Background jobs','clock'],['/admin/health','System health','activity'],['/admin/settings','Platform settings','gear']];
+function adminShell(active,title,sub,body,extra=''){
+ return `<div class="pshell" data-ng="app-admin-shell|AdminShellComponent"><nav class="psb" data-ng="app-admin-nav|AdminNavComponent"><div class="ph0"><div class="mono" style="--c:#f59e0b;color:#1c1300">${ic('shield',18)}</div><div><b>Administration</b><span>Organization</span></div></div><h6>Manage</h6>${ADM.map(a=>`<a class="sl ${a[0]===active?'on':''}" href="#${a[0]}">${ic(a[2],16)}${a[1]}</a>`).join('')}</nav>
+ <div class="pmain"><div class="crumb"><a href="#/admin">Administration</a> / <span>${title}</span></div><div class="ph"><div><h1 class="pt">${title}</h1><div class="sub">${sub}</div></div><span class="sp"></span>${extra}</div>${body}</div></div>`}
+function forbid(){$('#main').innerHTML=`<div class="empty card pad" style="margin:24px"><b>403 - Admins only</b>adminGuard blocked this route.</div>`;return true}
+const hl=s=>`<span class="lz ${s==='Healthy'||s==='Idle'||s==='ok'?'green':s==='Degraded'||s==='Running'||s==='warn'?'amber':s==='Unhealthy'||s==='Failed'||s==='bad'?'red':''}">${s}</span>`;
+const hlRun=s=>`<span class="lz ${s==='Idle'?'':s==='Running'?'blue':'red'}">${s}</span>`;
+
+function showAdminHome(){if(me.role!=='Admin')return forbid();const bars=[3,5,4,8,6,9,7,11,8,12,10,14,9,13];
+ $('#main').innerHTML=adminShell('/admin','Overview','Organization at a glance',`<div data-ng="app-admin-overview|AdminOverviewComponent" data-api="adminStats">
+ <div class="tiles"><div class="tile"><div class="l">Users</div><div class="n">${users.length}</div></div><div class="tile g"><div class="l">Active users</div><div class="n">${users.filter(u=>u.active).length}</div></div><div class="tile"><div class="l">Projects</div><div class="n">${projects.length}</div></div><div class="tile"><div class="l">Issues</div><div class="n">${tasks.length}</div></div><div class="tile a"><div class="l">Open sessions</div><div class="n">7</div></div><div class="tile r"><div class="l">Failed sign-ins (24h)</div><div class="n">3</div></div></div>
+ <div class="g2"><div class="pnl"><h4>New sign-ups <span class="sp"></span><span class="chip">last 14 days</span></h4><div class="b"><svg viewBox="0 0 560 110" style="width:100%">${bars.map((v,i)=>`<rect x="${i*40+8}" y="${100-v*7}" width="26" height="${v*7}" fill="${i===bars.length-1?'#818cf8':'#c7d2fe'}"/>`).join('')}</svg></div></div>
+ <div class="pnl" data-api="adminAudit"><h4>Recent audit events <span class="sp"></span><a href="#/admin/audit">View all</a></h4><div class="b" style="padding:4px 0">${AUD.slice(0,5).map(a=>`<div class="row" style="padding:6px 14px;border-bottom:1px solid var(--line)">${hl(a[5])}<b style="font-family:Consolas,monospace;font-size:12px">${a[2]}</b><span class="sp hint">${esc(a[3])}</span><span class="hint">${a[0]}</span></div>`).join('')}</div></div>
+ <div class="pnl" data-api="health"><h4>System health <span class="sp"></span><a href="#/admin/health">Details</a></h4><div class="b" style="padding:4px 0">${HC.map(h=>`<div class="row" style="padding:6px 14px;border-bottom:1px solid var(--line)"><span class="sp">${h[0]}</span><span class="hint">${h[2]}</span>${hl(h[1])}</div>`).join('')}</div></div>
+ <div class="pnl" data-api="adminJobs"><h4>Background jobs <span class="sp"></span><a href="#/admin/jobs">Manage</a></h4><div class="b" style="padding:4px 0">${JOBS.map(j=>`<div class="row" style="padding:6px 14px;border-bottom:1px solid var(--line)"><span class="sp">${j[0]}</span><span class="hint">${j[1]}</span>${hlRun(j[2])}</div>`).join('')}</div></div></div></div>`);
+ call('adminStats');call('adminJobs');call('health');call('adminAudit')}
+
+function showAdmin(){if(me.role!=='Admin')return forbid();
+ $('#main').innerHTML=adminShell('/admin/users','Users','Manage accounts, roles and sign-in access',`<div data-ng="app-admin-users-page|AdminUsersPageComponent">
+ <div class="toolbar"><div class="gs"><svg class="i"></svg><input type="text" id="auq" placeholder="Search users" value="${esc(af.q)}"></div><select id="aur"><option value="">Role: any</option><option ${af.role==='Admin'?'selected':''}>Admin</option><option ${af.role==='User'?'selected':''}>User</option></select><select id="aus"><option value="">Status: any</option><option value="a" ${af.st==='a'?'selected':''}>Active</option><option value="d" ${af.st==='d'?'selected':''}>Deactivated</option></select><span class="sp"></span><span class="hint" id="auc"></span></div>
+ <div class="tw" data-ng="app-user-table|UserTableComponent|in: users - out: roleChange, toggle" data-api="adminUsers"><table class="t"><tr><th>User</th><th>Email</th><th>Role</th><th>Projects</th><th>Status</th><th>Last active</th><th style="width:220px"></th></tr><tbody id="aurows"></tbody></table></div></div>`);
+ $$('#main .gs svg').forEach(s=>s.outerHTML=ic('search',15));
+ const draw=()=>{const l=users.filter(u=>(!af.q||(u.name+u.email).toLowerCase().includes(af.q.toLowerCase()))&&(!af.role||u.role===af.role)&&(!af.st||(af.st==='a')===u.active));$('#auc').textContent=`${l.length} of ${users.length} users`;
+  $('#aurows').innerHTML=l.map(u=>`<tr class="hov" data-x4="userDetail" data-id="${u.id}"><td><div class="row">${av(u.id)} <b>${esc(u.name)}</b>${u.id===me.id?' <span class="chip">You</span>':''}</div></td><td>${u.email}</td><td><span data-api="adminRole" data-once><select data-ur="${u.id}" style="width:auto;height:28px" ${u.id===me.id?'disabled':''}><option ${u.role==='User'?'selected':''}>User</option><option ${u.role==='Admin'?'selected':''}>Admin</option></select></span></td><td>${projects.filter(p=>p.members.some(m=>m[0]===u.id)).length}</td><td><span class="lz ${u.active?'green':''}">${u.active?'Active':'Deactivated'}</span></td><td class="hint">${u.active?'today':'3 weeks ago'}</td><td>${u.id!==me.id?`<a data-act="togU" data-id="${u.id}" data-api="adminStatus" data-once>${u.active?'Deactivate':'Activate'}</a> &nbsp; <a data-x4="revSess" data-id="${u.id}" data-api="adminRevoke" data-once>Revoke sessions</a>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="hint" style="padding:20px">No users match.</td></tr>';
+  $$('[data-ur]').forEach(s=>s.onchange=e=>{U(s.dataset.ur).role=e.target.value;toast('Role changed','ok');call('adminRole',[s.dataset.ur],{req:`{ role:"${e.target.value}" }`})})};
+ $('#auq').oninput=e=>{af.q=e.target.value;draw()};$('#aur').onchange=e=>{af.role=e.target.value;draw()};$('#aus').onchange=e=>{af.st=e.target.value;draw()};draw();call('adminUsers');call('adminStats')}
+
+function showAdminProjects(){if(me.role!=='Admin')return forbid();
+ $('#main').innerHTML=adminShell('/admin/projects','Projects','Every project in the organization',`<div data-ng="app-admin-projects-page|AdminProjectsPageComponent"><div class="tw" data-ng="app-admin-project-table|AdminProjectTableComponent|in: projects" data-api="adminProjects"><table class="t"><tr><th>Project</th><th>Key</th><th>Owner</th><th>Members</th><th>Issues</th><th>Status</th><th style="width:210px"></th></tr>${projects.map(p=>`<tr><td><div class="row"><span class="mono sm" style="--c:${p.color};width:26px;height:26px">${p.key.slice(0,2)}</span><a href="#/projects/${p.id}/board">${esc(p.name)}</a></div></td><td><b>${p.key}</b></td><td><div class="row">${av(p.owner)} ${esc(U(p.owner).name)}</div></td><td>${p.members.length}</td><td>${tasks.filter(t=>t.p===p.id).length}</td><td><span class="lz ${p.archived?'amber':'green'}">${p.archived?'Archived':'Active'}</span></td><td><a data-x4="admProjArch" data-id="${p.id}" data-api="archProject" data-once>${p.archived?'Restore':'Archive'}</a> &nbsp; <a data-x4="admProjDel" data-id="${p.id}" data-api="delProject" data-once style="color:var(--danger)">Delete</a></td></tr>`).join('')}</table></div></div>`);call('adminProjects')}
+
+function showAdminAudit(){if(me.role!=='Admin')return forbid();
+ $('#main').innerHTML=adminShell('/admin/audit','Audit log','Immutable record of security and data events',`<div data-ng="app-audit-page|AuditPageComponent"><div class="toolbar"><div class="gs"><svg class="i"></svg><input type="text" id="aq" placeholder="Filter by actor or action"></div><select id="ar"><option value="">Result: any</option><option value="ok">Success</option><option value="warn">Warning</option><option value="bad">Failure</option></select><span class="sp"></span><button class="btn o s">Export CSV</button></div>
+ <div class="tw" data-ng="app-audit-table|AuditTableComponent|in: entries" data-api="adminAudit"><table class="t dense"><tr><th>When</th><th>Actor</th><th>Event</th><th>Detail</th><th>IP address</th><th>Result</th></tr><tbody id="arows"></tbody></table></div></div>`);
+ $$('#main .gs svg').forEach(s=>s.outerHTML=ic('search',15));
+ const d=()=>{const q=$('#aq').value.toLowerCase(),r=$('#ar').value;$('#arows').innerHTML=AUD.filter(a=>(!q||(a[1]+a[2]+a[3]).toLowerCase().includes(q))&&(!r||a[5]===r)).map(a=>`<tr><td class="hint">${a[0]}</td><td>${esc(a[1])}</td><td><b style="font-family:Consolas,monospace;font-size:12px">${a[2]}</b></td><td>${esc(a[3])}</td><td class="hint">${a[4]}</td><td>${hl(a[5])}</td></tr>`).join('')};
+ $('#aq').oninput=d;$('#ar').onchange=d;d();call('adminAudit')}
+
+function showAdminJobs(){if(me.role!=='Admin')return forbid();
+ $('#main').innerHTML=adminShell('/admin/jobs','Background jobs','Hosted services running inside the API',`<div data-ng="app-jobs-page|JobsPageComponent"><div class="tw" data-ng="app-job-table|JobTableComponent|in: jobs" data-api="adminJobs"><table class="t"><tr><th>Job</th><th>Schedule</th><th>State</th><th>Last run</th><th>Duration</th><th>Next run</th><th>What it does</th><th></th></tr>${JOBS.map((j,i)=>`<tr><td><b style="font-family:Consolas,monospace;font-size:12px">${j[0]}</b></td><td>${j[1]}</td><td>${hlRun(j[2])}</td><td>${j[3]}</td><td>${j[4]}</td><td>${j[5]}</td><td class="hint">${esc(j[6])}</td><td><button class="btn s o" data-x4="runJob" data-id="${i}" data-api="runJob" data-once>${ic('play',12)} Run now</button></td></tr>`).join('')}</table></div></div>`);call('adminJobs')}
+
+function showAdminHealth(){if(me.role!=='Admin')return forbid();const rq=[40,44,41,52,60,58,66,72,69,80,76,70,64,72,86,92,88,76,70,68,60,55,48,52];
+ $('#main').innerHTML=adminShell('/admin/health','System health','Live status of the API and its dependencies',`<div data-ng="app-health-page|HealthPageComponent" data-api="health"><div class="banner warn">2 checks need attention: GridFS storage is degraded and the SMTP relay is unhealthy.</div>
+ <div class="hc" data-ng="app-health-cards|HealthCardsComponent|in: checks">${HC.map(h=>`<div class="pnl" style="border-top:3px solid ${h[1]==='Healthy'?'var(--ok)':h[1]==='Degraded'?'var(--warn)':'var(--danger)'}"><div class="b"><div style="flex:1"><b>${h[0]}</b><div class="hint">${esc(h[3])}</div></div><div style="text-align:right">${hl(h[1])}<div class="lat" style="margin-top:4px">${h[2]}</div></div></div></div>`).join('')}</div>
+ <div class="g2" style="margin-top:12px"><div class="pnl"><h4>Requests per minute <span class="sp"></span><span class="chip">last 24 h</span></h4><div class="b"><svg viewBox="0 0 560 110" style="width:100%">${rq.map((v,i)=>`<rect x="${i*23+4}" y="${105-v}" width="16" height="${v}" fill="#818cf8"/>`).join('')}</svg></div></div>
+ <div class="pnl"><h4>Service levels</h4><div class="b"><div class="kv" style="grid-template-columns:200px 1fr"><span>p95 latency</span><b>182 ms</b></div><div class="kv" style="grid-template-columns:200px 1fr"><span>Error rate (5xx)</span><b>0.4%</b></div><div class="kv" style="grid-template-columns:200px 1fr"><span>Uptime (30 days)</span><b>99.95%</b></div><div class="kv" style="grid-template-columns:200px 1fr;border:0"><span>Rate-limited requests (429)</span><b>118</b></div></div></div></div></div>`);call('health')}
+
+function showAdminSettings(){if(me.role!=='Admin')return forbid();
+ $('#main').innerHTML=adminShell('/admin/settings','Platform settings','Security, limits and registration',`<div data-ng="app-admin-settings-page|AdminSettingsPageComponent" data-api="adminSettingsGet"><div class="pnl maxw" data-ng="app-settings-form|SettingsFormComponent|in: settings - out: save" data-api="adminSettingsPut"><div class="b" style="padding:4px 18px">${SET0.map(s=>s.length===4?`<div class="kv"><div><b>${s[1]}</b><div class="hint">${s[2]}</div></div><span class="sw2 ${SET[s[0]]?'on':''}" data-x4="tog" data-id="${s[0]}"></span></div>`:`<div class="kv"><b>${s[1]}</b><input type="number" id="st_${s[0]}" value="${SET[s[0]]}" style="max-width:140px"></div>`).join('')}</div></div>
+ <div class="row" style="margin-top:14px"><button class="btn p" data-x4="saveSet">Save settings</button><span class="hint">Changes are written to the audit log.</span></div></div>`);call('adminSettingsGet')}
+
+/* extra click handlers */
+document.addEventListener('click',e=>{const el=e.target.closest('[data-x4]');if(!el)return;const a=el.dataset.x4,id=el.dataset.id;
+ ({demoAdmin(){doLogin('alex@example.com')},demoUser(){doLogin('sam@example.com')},
+ qfA(){F.as=F.as===id?'':id;showBoard(curP)},qfMe(){F.as=F.as===me.id?'':me.id;showBoard(curP)},qfOd(){F.od=!F.od;showBoard(curP)},
+ listNew(){const p=curP;modal(`<div data-api="createTask"><h3>Create issue</h3><label class="f">Project</label><input type="text" value="${esc(p.name)}" disabled><label class="f">Status</label><select id="nsc">${p.cols.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><label class="f">Summary</label><input type="text" id="nst" maxlength="200"><div class="err" id="nse"></div><div class="row" style="margin-top:18px"><span class="sp"></span><button class="btn" data-act="closeM">Cancel</button><button class="btn p" data-x4="mkIssue">Create</button></div></div>`)},
+ mkIssue(){const p=curP,v=$('#nst').value.trim();if(!v){$('#nse').textContent='Summary is required.';call('createTask',[p.id],{status:400});return}p.counter++;const t={id:nid(),key:p.key+'-'+p.counter,p:p.id,c:$('#nsc').value,title:v,desc:'',pri:'medium',as:[],lb:[],due:null,est:null,ver:1,archived:false,chk:[],cm:[],att:[],act:[{at:'just now',who:me.id,msg:'created this issue'}]};tasks.push(t);closeModal();call('createTask',[p.id],{req:`{ title:"${v}", columnId:"${t.c}" }`});toast(t.key+' created','ok');showList(p)},
+ userDetail(){if(e.target.closest('a,select,button'))return;const u=U(id);modal(`<div data-ng="app-user-detail-dialog|UserDetailDialogComponent|in: user"><div class="row"><span class="av l" style="background:${u.color}">${ini(u.name)}</span><div><h3>${esc(u.name)}</h3><div class="hint">${u.email}</div></div><span class="sp"></span><button class="btn s g ic" data-act="closeM">${ic('x',15)}</button></div>
+  <div class="kv" style="grid-template-columns:140px 1fr"><b>Role</b><span class="lz ${u.role==='Admin'?'amber':'blue'}">${u.role}</span><b>Status</b><span>${u.active?'Active':'Deactivated'}</span><b>Projects</b><span>${projects.filter(p=>p.members.some(m=>m[0]===u.id)).map(p=>p.key).join(', ')||'none'}</span><b>Open sessions</b><span>${u.active?'2 (Chrome on Windows, Safari on iPhone)':'0'}</span></div>
+  <div class="row" style="margin-top:16px"><button class="btn o" data-x4="revSess" data-id="${u.id}">Revoke sessions</button><button class="btn o" data-x4="resetPw" data-id="${u.id}">Send password reset</button></div></div>`)},
+ revSess(){call('adminRevoke',[id]);toast('All sessions revoked for '+U(id).name,'ok');closeModal()},resetPw(){call('adminReset',[id]);toast('Password reset link sent to '+U(id).email,'ok')},
+ runJob(){const j=JOBS[+id];j[2]='Running';j[3]='just now';call('runJob',[j[0]]);toast(j[0]+' started (202)','ok');showAdminJobs();setTimeout(()=>{j[2]='Idle';if(path()==='/admin/jobs')showAdminJobs()},1800)},
+ admProjArch(){const p=P(id);p.archived=!p.archived;call(p.archived?'archProject':'restoreProject',[id]);toast(p.archived?'Project archived':'Project restored','ok');showAdminProjects()},
+ admProjDel(){const p=P(id);confirmM('Delete project permanently?',`${p.name} and all ${tasks.filter(t=>t.p===id).length} issues will be deleted. This cannot be undone.`,'Delete forever',()=>{call('delProject',[id]);projects.splice(projects.indexOf(p),1);tasks=tasks.filter(t=>t.p!==id);showAdminProjects()})},
+ tog(){SET[id]=!SET[id];el.classList.toggle('on',SET[id])},
+ saveSet(){SET0.forEach(s=>{if(s.length===3)SET[s[0]]=+$('#st_'+s[0]).value});call('adminSettingsPut');toast('Settings saved and audited','ok')}})[a]?.()});
+
+/* routes */
+route_('/projects/:projectId/list','ListPageComponent',{guards:['authGuard','projectMemberGuard'],resolve:['project'],lazy:'projects.routes.ts',api:['board'],view:p=>showProject(p.projectId,'list')});
+route_('/admin','AdminOverviewPageComponent',{guards:['authGuard','adminGuard'],lazy:'admin.routes.ts',api:['adminStats','adminJobs','health','adminAudit'],view:()=>showAdminHome()});
+route_('/admin/projects','AdminProjectsPageComponent',{guards:['authGuard','adminGuard'],lazy:'admin.routes.ts',api:['adminProjects'],view:()=>showAdminProjects()});
+route_('/admin/audit','AuditPageComponent',{guards:['authGuard','adminGuard'],lazy:'admin.routes.ts',api:['adminAudit'],view:()=>showAdminAudit()});
+route_('/admin/jobs','JobsPageComponent',{guards:['authGuard','adminGuard'],lazy:'admin.routes.ts',api:['adminJobs'],view:()=>showAdminJobs()});
+route_('/admin/health','HealthPageComponent',{guards:['authGuard','adminGuard'],lazy:'admin.routes.ts',api:['health'],view:()=>showAdminHealth()});
+route_('/admin/settings','AdminSettingsPageComponent',{guards:['authGuard','adminGuard'],lazy:'admin.routes.ts',api:['adminSettingsGet'],view:()=>showAdminSettings()});
+
+drawLog();if(!location.hash)location.hash='#/login';router();
+</script></body></html>
