@@ -1,8 +1,8 @@
 openapi: "3.0.3"
 info:
   title: "TaskForge API"
-  version: "1.1.0"
-  description: "Team project and task tracker. REST + SignalR (/hubs/board). Errors use RFC 7807 Problem Details. Optimistic concurrency via 'version'. See TaskForge-API-Spec.pdf for conventions, permissions and MongoDB design."
+  version: "1.2.0"
+  description: "Team project and task tracker. REST + SignalR (/hubs/board). Errors use RFC 7807 Problem Details. Optimistic concurrency via 'version'. TaskForge-v1-policy.md governs access, validation and jobs. One platform with project isolation. Admin overrides only where listed. Hidden resources return 404, denied actions 403. Archived projects reject writes except restore and project deletion. When verification is required, unverified sessions can only read /me, resend verification or log out. PUT replaces editable fields. PATCH preserves omissions and clears nullable fields with null."
 servers:
   - url: "https://localhost:5001/api/v1"
     description: "Local development"
@@ -10,11 +10,11 @@ security:
   - bearerAuth: []
 tags:
   - name: "Auth"
-    description: "Public endpoints except logout. Access token = JWT (15 min). Refresh token = opaque random string (7 days), sent as HttpOnly, Secure, SameSite=Strict cookie 'tf_refresh' and rotated on every use. Reuse of an old refresh token revokes the whole token family."
+    description: "Refresh requires a cookie. Logout, logout-all and resend require bearer authentication. Access token = JWT (15 min). Refresh token = opaque random string (7 days), sent as HttpOnly, Secure, SameSite=Strict cookie 'tf_refresh' and rotated on every use. Reuse of an old refresh token revokes the whole token family."
   - name: "Current user (/me)"
     description: "Everything about the signed-in user."
   - name: "Users (directory)"
-    description: "Used by the assignee picker and invite form. Only returns users who share a project with you (admins see everyone)."
+    description: "Used by the assignee picker and invite form. Returns self and users who share a project with you (admins see everyone)."
   - name: "Admin"
     description: "Requires global role Admin. Powers the admin console: users, projects, audit log, background jobs, system health and platform settings. Every write here is recorded in the audit log."
   - name: "Projects"
@@ -26,7 +26,7 @@ tags:
   - name: "Labels"
     description: "Per project, unique name (case-insensitive), max 30 per project."
   - name: "Board and tasks"
-    description: "A task has a human key (WEB-12), belongs to exactly one project and column, and uses optimistic concurrency via 'version'. Position is a double (fractional indexing) so a move updates one document."
+    description: "A task has a human key (WEB-12), belongs to exactly one project and column, and uses optimistic concurrency via 'version'. Position is a double (fractional indexing) so reordering does not require rewriting adjacent tasks."
   - name: "Checklist (embedded in task)"
     description: "Max 50 items per task, text max 200 chars. All calls change the task, so each bumps task.version."
   - name: "Comments"
@@ -83,7 +83,7 @@ paths:
       tags:
         - "Auth"
       summary: "Sign in. Sets refresh cookie, returns access token."
-      description: "Access: Public. Rate limit: 5/min/IP, lockout 15 min after 5 failures per account"
+      description: "Access: Public. Rate limit: 5/min/IP, lockout 15 min after 5 failures per account. Active unverified users may sign in. Verification policy limits subsequent access."
       operationId: "postAuthLogin"
       security: []
       requestBody:
@@ -141,6 +141,7 @@ paths:
       summary: "Exchange refresh cookie for a new access token (rotates refresh cookie)."
       description: "Access: Cookie tf_refresh"
       operationId: "postAuthRefresh"
+      security: [{refreshCookie: []}]
       responses:
         "200":
           description: "200 { \"accessToken\": \"eyJ...\", \"expiresIn\": 900 }"
@@ -315,7 +316,7 @@ paths:
       tags:
         - "Current user (/me)"
       summary: "Update profile and preferences."
-      description: "Access: Bearer"
+      description: "Access: Bearer. Email changes are unsupported."
       operationId: "putMe"
       requestBody:
         required: true
@@ -352,7 +353,7 @@ paths:
       tags:
         - "Current user (/me)"
       summary: "Deactivate account (soft). Body must contain password."
-      description: "Access: Bearer"
+      description: "Access: Bearer. Block owners and last active Admin. Revoke sessions and invitations, remove memberships and unassign tasks atomically on deactivation."
       operationId: "deleteMe"
       requestBody:
         required: true
@@ -372,7 +373,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
         "409":
-          description: "401, 409 OWNS_PROJECTS (transfer or delete them first)"
+          description: "401, 409 OWNS_PROJECTS (transfer or delete them first) | OWNS_PROJECTS or LAST_ADMIN"
           content:
             "application/problem+json":
               schema:
@@ -459,6 +460,12 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '503':
+          description: STORAGE_UNAVAILABLE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
     delete:
       tags:
         - "Current user (/me)"
@@ -596,7 +603,7 @@ paths:
       tags:
         - "Current user (/me)"
       summary: "Pending project invitations for my email."
-      description: "Access: Bearer"
+      description: "Access: Bearer. Match normalized recipient email and bound account."
       operationId: "getMeInvitations"
       responses:
         "200":
@@ -641,16 +648,28 @@ paths:
           required: false
           schema:
             type: "string"
+            enum:
+            - dueDate
+            - -createdAt
+            - -updatedAt
+            - priority
+            - key
+            default: dueDate
         - name: "page"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 1
         - name: "pageSize"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 20
+            maximum: 100
       responses:
         "200":
           description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <TaskSummary> (+ projectName, projectKey)"
@@ -708,9 +727,10 @@ paths:
       parameters:
         - name: "search"
           in: "query"
-          required: false
+          required: true
           schema:
             type: "string"
+            minLength: 2
         - name: "projectId"
           in: "query"
           required: false
@@ -721,11 +741,16 @@ paths:
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 1
         - name: "pageSize"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 20
+            maximum: 20
       responses:
         "200":
           description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <UserSummary>"
@@ -845,16 +870,29 @@ paths:
           required: false
           schema:
             type: "string"
+            enum:
+            - displayName
+            - -displayName
+            - email
+            - -email
+            - createdAt
+            - -createdAt
+            default: displayName
         - name: "page"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 1
         - name: "pageSize"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 20
+            maximum: 100
       responses:
         "200":
           description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <AdminUser>"
@@ -881,6 +919,12 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/admin/users/{userId}/role":
     patch:
       tags:
@@ -944,7 +988,7 @@ paths:
       tags:
         - "Admin"
       summary: "Activate or deactivate. Deactivating revokes sessions."
-      description: "Access: Admin"
+      description: "Access: Admin. Block owners and last active Admin. Revoke sessions and invitations, remove memberships and unassign tasks atomically on deactivation."
       operationId: "patchAdminUsersUserIdStatus"
       parameters:
         - name: "userId"
@@ -985,6 +1029,12 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '409':
+          description: OWNS_PROJECTS or LAST_ADMIN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/admin/stats":
     get:
       tags:
@@ -1090,7 +1140,7 @@ paths:
     get:
       tags:
         - "Admin"
-      summary: "Every project in the organization with owner and counts, including archived."
+      summary: "Every project on the platform with owner and counts, including archived."
       description: "Access: Admin. Query: search, status=active|archived, sort (name|-createdAt|-taskCount), page, pageSize"
       operationId: "getAdminProjects"
       parameters:
@@ -1109,16 +1159,26 @@ paths:
           required: false
           schema:
             type: "string"
+            enum:
+            - name
+            - -createdAt
+            - -taskCount
+            default: name
         - name: "page"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 1
         - name: "pageSize"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 20
+            maximum: 100
       responses:
         "200":
           description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <AdminProject>"
@@ -1196,11 +1256,16 @@ paths:
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 1
         - name: "pageSize"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 20
+            maximum: 100
       responses:
         "200":
           description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <AuditEntry>"
@@ -1238,7 +1303,7 @@ paths:
       tags:
         - "Admin"
       summary: "State of every background job (hosted service)."
-      description: "Access: Admin"
+      description: "Access: Admin. All schedules use UTC. See policy section 9 for deduplication and retries."
       operationId: "getAdminJobs"
       responses:
         "200":
@@ -1429,16 +1494,25 @@ paths:
           required: false
           schema:
             type: "string"
+            enum:
+            - name
+            - -updatedAt
+            default: name
         - name: "page"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 1
         - name: "pageSize"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 20
+            maximum: 100
       responses:
         "200":
           description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <Project>"
@@ -1469,19 +1543,19 @@ paths:
       tags:
         - "Projects"
       summary: "Create project. Creator becomes Owner. Default columns To Do, In Progress, In Review, Done (Done has isDone=true) are created."
-      description: "Access: Bearer"
+      description: "Access: Bearer. Global immutable key, including archived projects. Create owner and columns atomically."
       operationId: "postProjects"
       requestBody:
         required: true
         content:
           "application/json":
             schema:
-              type: "object"
+              $ref: '#/components/schemas/ProjectCreate'
             example:
-              name: "Website Redesign"
-              key: "WEB"
-              description: "..."
-              color: "#2457d6"
+              name: Website Redesign
+              key: WEB
+              description: '...'
+              color: '#2457d6'
       responses:
         "201":
           description: "201 <Project> + Location"
@@ -1522,6 +1596,8 @@ paths:
             type: "string"
       responses:
         "200":
+          headers:
+            ETag: {description: Quoted resource version, schema: {type: string}}
           description: "200 <Project>"
           content:
             "application/json":
@@ -1549,7 +1625,7 @@ paths:
       tags:
         - "Projects"
       summary: "Update name, description, color. Key is immutable."
-      description: "Access: Owner, Manager"
+      description: "Access: Owner, Manager. Replace editable fields including settings.enforceWip (default false)."
       operationId: "putProjectsProjectId"
       parameters:
         - name: "projectId"
@@ -1562,12 +1638,14 @@ paths:
         content:
           "application/json":
             schema:
-              type: "object"
+              $ref: '#/components/schemas/ProjectReplace'
             example:
-              name: "..."
-              description: "..."
-              color: "#..."
+              name: Website Redesign
+              description: '...'
+              color: '#2457d6'
               version: 3
+              settings:
+                enforceWip: true
       responses:
         "200":
           description: "200 <Project>"
@@ -1643,7 +1721,7 @@ paths:
       tags:
         - "Projects"
       summary: "Make read only."
-      description: "Access: Owner"
+      description: "Access: Owner or global Admin."
       operationId: "postProjectsProjectIdArchive"
       parameters:
         - name: "projectId"
@@ -1676,12 +1754,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/restore":
     post:
       tags:
         - "Projects"
       summary: "Undo archive."
-      description: "Access: Owner"
+      description: "Access: Owner or global Admin."
       operationId: "postProjectsProjectIdRestore"
       parameters:
         - name: "projectId"
@@ -1708,12 +1792,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/activity":
     get:
       tags:
         - "Projects"
       summary: "Project activity feed (newest first)."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getProjectsProjectIdActivity"
       parameters:
         - name: "projectId"
@@ -1753,6 +1843,9 @@ paths:
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 20
+            maximum: 50
       responses:
         "200":
           description: "200 { items: [<Activity>], nextCursor }"
@@ -1773,12 +1866,24 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/members":
     get:
       tags:
         - "Members and invitations"
       summary: "List members."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getProjectsProjectIdMembers"
       parameters:
         - name: "projectId"
@@ -1807,12 +1912,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/invitations":
     post:
       tags:
         - "Members and invitations"
       summary: "Invite by email. Link valid 7 days. If email has an account an in-app notification is created too."
-      description: "Access: Owner, Manager"
+      description: "Access: Owner or Manager. Managers can target and grant only Member or Viewer. No Owner or self changes."
       operationId: "postProjectsProjectIdInvitations"
       parameters:
         - name: "projectId"
@@ -1825,10 +1936,10 @@ paths:
         content:
           "application/json":
             schema:
-              type: "object"
+              $ref: '#/components/schemas/Invite'
             example:
-              email: "priya@example.com"
-              role: "Member"
+              email: priya@example.com
+              role: Member
       responses:
         "201":
           description: "201 <Invitation>"
@@ -1843,7 +1954,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
         "409":
-          description: "400, 409 ALREADY_MEMBER | ALREADY_INVITED"
+          description: "400, 409 ALREADY_MEMBER | ALREADY_INVITED | ACCOUNT_DEACTIVATED, ALREADY_INVITED or ALREADY_MEMBER"
           content:
             "application/problem+json":
               schema:
@@ -1854,6 +1965,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
     get:
       tags:
         - "Members and invitations"
@@ -1887,12 +2010,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/invitations/{invitationId}":
     delete:
       tags:
         - "Members and invitations"
       summary: "Revoke invitation."
-      description: "Access: Owner, Manager"
+      description: "Access: Owner or Manager. Managers can target and grant only Member or Viewer. No Owner or self changes."
       operationId: "deleteProjectsProjectIdInvitationsInvitationId"
       parameters:
         - name: "projectId"
@@ -1920,12 +2049,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/invitations/{invitationId}/accept":
     post:
       tags:
         - "Members and invitations"
       summary: "Accept (must match signed-in email)."
-      description: "Access: Bearer"
+      description: "Access: Active verified matching recipient only. Single use, expires after seven days."
       operationId: "postInvitationsInvitationIdAccept"
       parameters:
         - name: "invitationId"
@@ -1964,12 +2099,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '409':
+          description: INVITATION_CLOSED or ALREADY_MEMBER on acceptance
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/invitations/{invitationId}/decline":
     post:
       tags:
         - "Members and invitations"
       summary: "Decline."
-      description: "Access: Bearer"
+      description: "Access: Active verified matching recipient only. Single use, expires after seven days."
       operationId: "postInvitationsInvitationIdDecline"
       parameters:
         - name: "invitationId"
@@ -1992,12 +2133,30 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: INVITATION_CLOSED or ALREADY_MEMBER on acceptance
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '410':
+          description: EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/members/{userId}":
     patch:
       tags:
         - "Members and invitations"
       summary: "Change role. Cannot change the Owner."
-      description: "Access: Owner, Manager (Managers cannot grant Manager)"
+      description: "Access: Owner or Manager. Managers can target and grant only Member or Viewer. No Owner or self changes."
       operationId: "patchProjectsProjectIdMembersUserId"
       parameters:
         - name: "projectId"
@@ -2015,9 +2174,9 @@ paths:
         content:
           "application/json":
             schema:
-              type: "object"
+              $ref: '#/components/schemas/ChangeRole'
             example:
-              role: "Viewer"
+              role: Viewer
       responses:
         "200":
           description: "200 member"
@@ -2055,7 +2214,7 @@ paths:
       tags:
         - "Members and invitations"
       summary: "Remove member; their tasks become unassigned."
-      description: "Access: Owner, Manager"
+      description: "Access: Owner or Manager. Managers can target and grant only Member or Viewer. No Owner or self changes."
       operationId: "deleteProjectsProjectIdMembersUserId"
       parameters:
         - name: "projectId"
@@ -2123,12 +2282,24 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/transfer-ownership":
     post:
       tags:
         - "Members and invitations"
       summary: "Make another member the Owner."
-      description: "Access: Owner"
+      description: "Access: Owner or global Admin for audited recovery only. Admin recovery requires reason. Promote an active verified member and demote previous Owner to Manager atomically."
       operationId: "postProjectsProjectIdTransferOwnership"
       parameters:
         - name: "projectId"
@@ -2141,9 +2312,9 @@ paths:
         content:
           "application/json":
             schema:
-              type: "object"
+              $ref: '#/components/schemas/OwnershipTransfer'
             example:
-              userId: "..."
+              userId: 665f1c2a9b1e8a0012a3b4c6
       responses:
         "200":
           description: "200"
@@ -2171,12 +2342,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '409':
+          description: OWNER_CHANGED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/columns":
     get:
       tags:
         - "Columns"
       summary: "Ordered list."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getProjectsProjectIdColumns"
       parameters:
         - name: "projectId"
@@ -2205,6 +2382,12 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
     post:
       tags:
         - "Columns"
@@ -2253,6 +2436,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/columns/{columnId}":
     put:
       tags:
@@ -2313,11 +2508,17 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
     delete:
       tags:
         - "Columns"
       summary: "Delete column. Tasks move to 'moveTasksTo' (required if column has tasks)."
-      description: "Access: Owner, Manager"
+      description: "Access: Owner, Manager. Stay in project. Reject net increases above an enforced column limit with 409 WIP_LIMIT."
       operationId: "deleteProjectsProjectIdColumnsColumnId"
       parameters:
         - name: "projectId"
@@ -2345,7 +2546,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
         "409":
-          description: "400, 409 LAST_COLUMN"
+          description: "400, 409 LAST_COLUMN | WIP_LIMIT"
           content:
             "application/problem+json":
               schema:
@@ -2356,6 +2557,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/columns/order":
     put:
       tags:
@@ -2396,12 +2609,24 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/labels":
     get:
       tags:
         - "Labels"
       summary: "List labels."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getProjectsProjectIdLabels"
       parameters:
         - name: "projectId"
@@ -2424,6 +2649,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
     post:
       tags:
         - "Labels"
@@ -2470,6 +2707,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/labels/{labelId}":
     put:
       tags:
@@ -2528,6 +2777,12 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
     delete:
       tags:
         - "Labels"
@@ -2560,12 +2815,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/board":
     get:
       tags:
         - "Board and tasks"
       summary: "One call for the whole board: columns with their cards. Supports the same filters as the task list."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getProjectsProjectIdBoard"
       parameters:
         - name: "projectId"
@@ -2629,12 +2890,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/tasks":
     get:
       tags:
         - "Board and tasks"
       summary: "Flat searchable list."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getProjectsProjectIdTasks"
       parameters:
         - name: "projectId"
@@ -2704,16 +2971,29 @@ paths:
           required: false
           schema:
             type: "string"
+            enum:
+            - position
+            - dueDate
+            - -createdAt
+            - -updatedAt
+            - priority
+            - key
+            default: position
         - name: "page"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 1
         - name: "pageSize"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 20
+            maximum: 100
       responses:
         "200":
           description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <TaskSummary>"
@@ -2746,11 +3026,17 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
     post:
       tags:
         - "Board and tasks"
       summary: "Create task. Key allocated atomically from project counter (findOneAndUpdate $inc). Placed at bottom of column."
-      description: "Access: Owner, Manager, Member"
+      description: "Access: Owner, Manager, Member. Only active non-Viewer project members may be assigned. All references must belong to this project. Stay in project. Reject net increases above an enforced column limit with 409 WIP_LIMIT."
       operationId: "postProjectsProjectIdTasks"
       parameters:
         - name: "projectId"
@@ -2763,17 +3049,15 @@ paths:
         content:
           "application/json":
             schema:
-              type: "object"
+              $ref: '#/components/schemas/TaskCreate'
             example:
-              title: "Fix nav bug"
-              columnId: "c1"
-              description: "..."
-              priority: "high"
-              assigneeIds:
-                - "u2"
-              labelIds:
-                - "l1"
-              dueDate: "2026-12-20"
+              title: Fix nav bug
+              columnId: 665f1c2a9b1e8a0012a3b4c5
+              description: '...'
+              priority: high
+              assigneeIds: []
+              labelIds: []
+              dueDate: '2026-12-20'
               startDate: null
               estimateHours: 3
       responses:
@@ -2818,7 +3102,7 @@ paths:
       tags:
         - "Board and tasks"
       summary: "Full task. Returns ETag: \"version\"."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getTasksTaskId"
       parameters:
         - name: "taskId"
@@ -2828,6 +3112,8 @@ paths:
             type: "string"
       responses:
         "200":
+          headers:
+            ETag: {description: Quoted resource version, schema: {type: string}}
           description: "200 <Task>"
           content:
             "application/json":
@@ -2855,7 +3141,7 @@ paths:
       tags:
         - "Board and tasks"
       summary: "Replace editable fields. Version required."
-      description: "Access: Owner, Manager, Member"
+      description: "Access: Owner, Manager, Member. Only active non-Viewer project members may be assigned. All references must belong to this project."
       operationId: "putTasksTaskId"
       parameters:
         - name: "taskId"
@@ -2868,14 +3154,14 @@ paths:
         content:
           "application/json":
             schema:
-              type: "object"
+              $ref: '#/components/schemas/TaskReplace'
             example:
-              title: "Fix nav bug"
-              description: "..."
-              priority: "high"
+              title: Fix nav bug
+              description: '...'
+              priority: high
               assigneeIds: []
               labelIds: []
-              dueDate: "2026-12-20"
+              dueDate: '2026-12-20'
               startDate: null
               estimateHours: 3
               version: 1
@@ -2920,7 +3206,7 @@ paths:
       tags:
         - "Board and tasks"
       summary: "Partial update (JSON merge patch). Any of: title, description, priority, assigneeIds, labelIds, dueDate, startDate, estimateHours. Version required."
-      description: "Access: Owner, Manager, Member"
+      description: "Access: Owner, Manager, Member. Only active non-Viewer project members may be assigned. All references must belong to this project."
       operationId: "patchTasksTaskId"
       parameters:
         - name: "taskId"
@@ -2933,9 +3219,9 @@ paths:
         content:
           "application/json":
             schema:
-              type: "object"
+              $ref: '#/components/schemas/TaskPatch'
             example:
-              priority: "urgent"
+              priority: urgent
               dueDate: null
               version: 4
       responses:
@@ -3013,7 +3299,7 @@ paths:
       tags:
         - "Board and tasks"
       summary: "Move to a column/position. Provide beforeTaskId or afterTaskId (or neither for bottom). Sets/clears completedAt."
-      description: "Access: Owner, Manager, Member"
+      description: "Access: Owner, Manager, Member. Stay in project. Reject net increases above an enforced column limit with 409 WIP_LIMIT."
       operationId: "postTasksTaskIdMove"
       parameters:
         - name: "taskId"
@@ -3026,10 +3312,9 @@ paths:
         content:
           "application/json":
             schema:
-              type: "object"
+              $ref: '#/components/schemas/TaskMove'
             example:
-              columnId: "c2"
-              afterTaskId: "t9"
+              columnId: 665f1c2a9b1e8a0012a3b4c5
               version: 4
       responses:
         "200":
@@ -3111,7 +3396,7 @@ paths:
       tags:
         - "Board and tasks"
       summary: "Unarchive."
-      description: "Access: Owner, Manager, Member"
+      description: "Access: Owner, Manager, Member. Stay in project. Reject net increases above an enforced column limit with 409 WIP_LIMIT."
       operationId: "postTasksTaskIdRestore"
       parameters:
         - name: "taskId"
@@ -3144,12 +3429,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '409':
+          description: WIP_LIMIT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/tasks/{taskId}/duplicate":
     post:
       tags:
         - "Board and tasks"
       summary: "Copy with ' (copy)' title; checklist copied unchecked; comments/attachments not copied."
-      description: "Access: Owner, Manager, Member"
+      description: "Access: Owner, Manager, Member. Stay in project. Reject net increases above an enforced column limit with 409 WIP_LIMIT."
       operationId: "postTasksTaskIdDuplicate"
       parameters:
         - name: "taskId"
@@ -3182,12 +3473,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '409':
+          description: WIP_LIMIT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/tasks/{taskId}/activity":
     get:
       tags:
         - "Board and tasks"
       summary: "Task history."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getTasksTaskIdActivity"
       parameters:
         - name: "taskId"
@@ -3205,6 +3502,9 @@ paths:
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 20
+            maximum: 50
       responses:
         "200":
           description: "200 { items: [<Activity>], nextCursor }"
@@ -3225,6 +3525,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/search":
     get:
       tags:
@@ -3235,9 +3547,10 @@ paths:
       parameters:
         - name: "q"
           in: "query"
-          required: false
+          required: true
           schema:
             type: "string"
+            minLength: 2
         - name: "projectId"
           in: "query"
           required: false
@@ -3248,11 +3561,16 @@ paths:
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 1
         - name: "pageSize"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 20
+            maximum: 50
       responses:
         "200":
           description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <TaskSummary> (+ projectName)"
@@ -3325,6 +3643,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/tasks/{taskId}/checklist/{itemId}":
     patch:
       tags:
@@ -3377,6 +3707,12 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
     delete:
       tags:
         - "Checklist (embedded in task)"
@@ -3409,6 +3745,12 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/tasks/{taskId}/checklist/order":
     put:
       tags:
@@ -3447,12 +3789,24 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/tasks/{taskId}/comments":
     get:
       tags:
         - "Comments"
       summary: "List oldest first."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getTasksTaskIdComments"
       parameters:
         - name: "taskId"
@@ -3470,6 +3824,9 @@ paths:
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 20
+            maximum: 50
       responses:
         "200":
           description: "200 { items: [<Comment>], nextCursor }"
@@ -3496,6 +3853,12 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
     post:
       tags:
         - "Comments"
@@ -3554,7 +3917,7 @@ paths:
       tags:
         - "Comments"
       summary: "Edit own comment (sets editedAt)."
-      description: "Access: Author"
+      description: "Access: Author with current write access."
       operationId: "putCommentsCommentId"
       parameters:
         - name: "commentId"
@@ -3605,7 +3968,7 @@ paths:
       tags:
         - "Comments"
       summary: "Delete. Author, or Owner/Manager."
-      description: "Access: Author, Owner, Manager"
+      description: "Access: Owner, Manager or author with current write access."
       operationId: "deleteCommentsCommentId"
       parameters:
         - name: "commentId"
@@ -3639,7 +4002,7 @@ paths:
       tags:
         - "Attachments"
       summary: "List metadata."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getTasksTaskIdAttachments"
       parameters:
         - name: "taskId"
@@ -3743,12 +4106,24 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '503':
+          description: STORAGE_UNAVAILABLE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/attachments/{attachmentId}/download":
     get:
       tags:
         - "Attachments"
       summary: "Stream the file (Content-Disposition: attachment; supports Range)."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getAttachmentsAttachmentIdDownload"
       parameters:
         - name: "attachmentId"
@@ -3787,7 +4162,7 @@ paths:
       tags:
         - "Attachments"
       summary: "Delete file and metadata."
-      description: "Access: Uploader, Owner, Manager"
+      description: "Access: Owner, Manager or uploader with current write access."
       operationId: "deleteAttachmentsAttachmentId"
       parameters:
         - name: "attachmentId"
@@ -3839,11 +4214,16 @@ paths:
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 1
         - name: "pageSize"
           in: "query"
           required: false
           schema:
             type: "integer"
+            minimum: 1
+            default: 20
+            maximum: 100
       responses:
         "200":
           description: "200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <Notification>"
@@ -3864,6 +4244,12 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/me/notifications/unread-count":
     get:
       tags:
@@ -3962,7 +4348,7 @@ paths:
       tags:
         - "Dashboard (aggregations)"
       summary: "Headline numbers."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getProjectsProjectIdDashboardSummary"
       parameters:
         - name: "projectId"
@@ -3990,12 +4376,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/dashboard/tasks-by-status":
     get:
       tags:
         - "Dashboard (aggregations)"
       summary: "Count per column."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getProjectsProjectIdDashboardTasksByStatus"
       parameters:
         - name: "projectId"
@@ -4024,12 +4416,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/dashboard/tasks-by-assignee":
     get:
       tags:
         - "Dashboard (aggregations)"
       summary: "Count per assignee incl. unassigned."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getProjectsProjectIdDashboardTasksByAssignee"
       parameters:
         - name: "projectId"
@@ -4058,12 +4456,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/dashboard/tasks-by-priority":
     get:
       tags:
         - "Dashboard (aggregations)"
       summary: "Count per priority."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getProjectsProjectIdDashboardTasksByPriority"
       parameters:
         - name: "projectId"
@@ -4092,12 +4496,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/dashboard/completion-trend":
     get:
       tags:
         - "Dashboard (aggregations)"
       summary: "Cumulative completed per day."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getProjectsProjectIdDashboardCompletionTrend"
       parameters:
         - name: "projectId"
@@ -4131,12 +4541,24 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '403':
+          description: Forbidden or PROJECT_ARCHIVED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/projects/{projectId}/dashboard/overdue":
     get:
       tags:
         - "Dashboard (aggregations)"
       summary: "Overdue list, most overdue first."
-      description: "Access: Member"
+      description: "Access: Any project role, including Viewer."
       operationId: "getProjectsProjectIdDashboardOverdue"
       parameters:
         - name: "projectId"
@@ -4170,6 +4592,18 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/ProblemDetails"
+        '404':
+          description: NOT_FOUND including hidden resources
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   "/health":
     get:
       tags:
@@ -4221,12 +4655,193 @@ paths:
           description: "200"
 components:
   securitySchemes:
+    refreshCookie: {type: apiKey, in: cookie, name: tf_refresh}
     bearerAuth:
       type: "http"
       scheme: "bearer"
       bearerFormat: "JWT"
   schemas:
+    ProjectCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: &id001
+          type: string
+          minLength: 2
+          maxLength: 80
+        description: &id002
+          type: string
+          nullable: true
+          nullable: true
+          maxLength: 500
+        color: &id003
+          type: string
+          pattern: ^#[0-9A-Fa-f]{6}$
+        settings: &id004
+          type: object
+          additionalProperties: false
+          properties:
+            enforceWip:
+              default: false
+              type: boolean
+              default: false
+        key:
+          type: string
+          pattern: ^[A-Z]{2,5}$
+          description: Globally unique and immutable.
+      required:
+      - name
+      - key
+    ProjectReplace:
+      type: object
+      additionalProperties: false
+      properties:
+        name: *id001
+        description: *id002
+        color: *id003
+        settings: *id004
+        version: &id014
+          type: integer
+          minimum: 1
+      required:
+      - name
+      - version
+    TaskCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        title: &id006
+          type: string
+          minLength: 1
+          maxLength: 200
+        description: &id007
+          type: string
+          nullable: true
+          maxLength: 10000
+        priority: &id008
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+          - urgent
+        assigneeIds: &id009
+          type: array
+          items: &id005
+            type: string
+            pattern: ^[0-9a-f]{24}$
+          maxItems: 5
+          uniqueItems: true
+        labelIds: &id010
+          type: array
+          items: *id005
+          maxItems: 10
+          uniqueItems: true
+        dueDate: &id011
+          type: string
+          format: date
+          nullable: true
+        startDate: &id012
+          type: string
+          format: date
+          nullable: true
+        estimateHours: &id013
+          type: number
+          minimum: 0
+          maximum: 999
+          multipleOf: 0.5
+          nullable: true
+        columnId: *id005
+      required:
+      - title
+      - columnId
+    TaskReplace:
+      type: object
+      additionalProperties: false
+      properties:
+        title: *id006
+        description: *id007
+        priority: *id008
+        assigneeIds: *id009
+        labelIds: *id010
+        dueDate: *id011
+        startDate: *id012
+        estimateHours: *id013
+        version: *id014
+      required:
+      - title
+      - priority
+      - assigneeIds
+      - labelIds
+      - version
+    TaskPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        title: *id006
+        description: *id007
+        priority: *id008
+        assigneeIds: *id009
+        labelIds: *id010
+        dueDate: *id011
+        startDate: *id012
+        estimateHours: *id013
+        version: *id014
+      required:
+      - version
+      minProperties: 2
+    TaskMove:
+      type: object
+      additionalProperties: false
+      properties:
+        columnId: *id005
+        beforeTaskId: *id005
+        afterTaskId: *id005
+        version: *id014
+      required:
+      - columnId
+      - version
+      not:
+        required:
+        - beforeTaskId
+        - afterTaskId
+    OwnershipTransfer:
+      type: object
+      additionalProperties: false
+      properties:
+        userId: *id005
+        reason:
+          type: string
+          pattern: \S
+          description: Required for Admin recovery.
+      required:
+      - userId
+    Invite:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        role: &id015
+          type: string
+          enum:
+          - Manager
+          - Member
+          - Viewer
+      required:
+      - email
+      - role
+    ChangeRole:
+      type: object
+      additionalProperties: false
+      properties:
+        role: *id015
+      required:
+      - role
     ProblemDetails:
+      required: [type, title, status, code, traceId, correlationId]
       type: "object"
       properties:
         type:
@@ -4352,12 +4967,14 @@ components:
         isArchived:
           type: "boolean"
         myRole:
+          nullable: true
           type: "string"
           enum:
             - "Owner"
             - "Manager"
             - "Member"
             - "Viewer"
+            - null
         memberCount:
           type: "integer"
         taskCount:
@@ -4368,6 +4985,7 @@ components:
           type: "object"
           properties:
             enforceWip:
+              default: false
               type: "boolean"
         createdAt:
           type: "string"
@@ -4482,6 +5100,7 @@ components:
           properties:
             description:
               type: "string"
+              nullable: true
               maxLength: 10000
             reporter:
               "$ref": "#/components/schemas/UserSummary"

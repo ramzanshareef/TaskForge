@@ -5,7 +5,7 @@ TaskForge is a learning project. For study questions, explain one decision, cite
 ## Start with evidence
 
 - Inspect TaskForge.slnx and the affected projects. The starting point is a .NET 10 controller API with nullable checks. Treat the other layers and Angular client as planned until present.
-- Use docs/TaskForge-Learning-Plan.pdf for sequencing, docs/TaskForge-openapi.yaml for wire contracts and docs/TaskForge-API-Spec.pdf for permissions, data design and behavior. Compare the Postman examples and mock UI when relevant. Surface conflicts before changing a public contract.
+- Read docs/TaskForge-v1-policy.md first for v1.2 access, invariants, concurrency and job rules. It supersedes conflicting v1.1 examples. Use docs/TaskForge-Learning-Plan.pdf for sequencing, docs/TaskForge-openapi.yaml for wire contracts and docs/TaskForge-API-Spec.pdf for permissions, data design and behavior. Compare the Postman examples and mock UI when relevant. Surface conflicts before changing a public contract.
 - Keep the change to one requested behavior. Avoid scaffolding future phases or adding generic repositories, mediator packages or mapping frameworks without a concrete need.
 
 ## Target dependency direction
