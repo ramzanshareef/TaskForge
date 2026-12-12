@@ -22,9 +22,3 @@ Keep these boundaries in code even before splitting projects. A controller calls
 ## Verify
 
 Run `dotnet build TaskForge.slnx` for .NET changes and `dotnet test TaskForge.slnx` when test projects exist. Report actual test counts and any skipped checks. Use `dotnet run --project TaskForge.API` for local HTTP checks and confirm the listening URL before using Postman. Never commit live credentials or populated token variables.
-
-## Choosing the right amount of architecture
-
-Use the [video's sizing heuristic](https://www.youtube.com/watch?v=Pm1jKZBg_io&t=467s) when proposing a split. Can you name three real rules? TaskForge has examples: archived projects are read-only, each project has one owner, and moving out of a done column clears completion time.
-
-Start with folders for the responsibilities needed in the current project. Split into projects when the learning plan reaches that step or compiler-enforced boundaries justify it. Keep a single deployment. For simple CRUD, explain what a new abstraction would protect before introducing it. The video's EF Core example does not justify exposing MongoDB driver types to Application.
