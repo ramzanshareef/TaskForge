@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "TaskForge API",
-    "description": "Run 'Auth > POST /auth/login' first (it stores accessToken). Then create a project and a task: their ids are saved to collection variables automatically. Requests marked disabled query params are optional filters.",
+    "description": "Run 'Auth > POST /auth/login' first (it stores accessToken). Then create a project and a task: their ids are saved to collection variables automatically. Requests marked disabled query params are optional filters. API 1.2 follows TaskForge-v1-policy.md. Refresh project and task details before editing after other commands. Admin recovery requires a reason.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -86,6 +86,10 @@
     {
       "key": "password",
       "value": "Passw0rd!"
+    },
+    {
+      "key": "projectVersion",
+      "value": "1"
     }
   ],
   "item": [
@@ -158,7 +162,7 @@
                 "login"
               ]
             },
-            "description": "Sign in. Sets refresh cookie, returns access token.\n\nAccess: Public. Rate limit: 5/min/IP, lockout 15 min after 5 failures per account\n\nRequest: { \"email\": \"alex@example.com\", \"password\": \"Passw0rd!\", \"rememberMe\": true }\n\nResponse: 200 { \"accessToken\": \"eyJ...\", \"expiresIn\": 900, \"tokenType\": \"Bearer\", \"user\": <User> }\n\nErrors: 400, 401 INVALID_CREDENTIALS (same message for unknown email and wrong password), 403 ACCOUNT_DEACTIVATED, 423 ACCOUNT_LOCKED, 429",
+            "description": "Sign in. Sets refresh cookie, returns access token.\n\nAccess: Public. Rate limit: 5/min/IP, lockout 15 min after 5 failures per account. Active unverified users may sign in. Verification policy limits subsequent access.\n\nRequest: { \"email\": \"alex@example.com\", \"password\": \"Passw0rd!\", \"rememberMe\": true }\n\nResponse: 200 { \"accessToken\": \"eyJ...\", \"expiresIn\": 900, \"tokenType\": \"Bearer\", \"user\": <User> }\n\nErrors: 400, 401 INVALID_CREDENTIALS (same message for unknown email and wrong password), 403 ACCOUNT_DEACTIVATED, 423 ACCOUNT_LOCKED, 429",
             "auth": {
               "type": "noauth"
             },
@@ -492,7 +496,7 @@
                 "me"
               ]
             },
-            "description": "Update profile and preferences.\n\nAccess: Bearer\n\nRequest: { \"displayName\": \"Alex M.\", \"preferences\": { \"theme\": \"dark\", \"timeZone\": \"Asia/Kolkata\", \"language\": \"en\" } }\n\nResponse: 200 <User>\n\nErrors: 400",
+            "description": "Update profile and preferences.\n\nAccess: Bearer. Email changes are unsupported.\n\nRequest: { \"displayName\": \"Alex M.\", \"preferences\": { \"theme\": \"dark\", \"timeZone\": \"Asia/Kolkata\", \"language\": \"en\" } }\n\nResponse: 200 <User>\n\nErrors: 400",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"displayName\": \"Alex M.\",\n  \"preferences\": {\n    \"theme\": \"dark\",\n    \"timeZone\": \"Asia/Kolkata\",\n    \"language\": \"en\"\n  }\n}",
@@ -573,7 +577,7 @@
                 "avatar"
               ]
             },
-            "description": "Upload avatar (multipart field 'file'; png/jpg, max 2 MB, resized to 256px).\n\nAccess: Bearer\n\nRequest: multipart/form-data\n\nResponse: 200 { \"avatarUrl\": \"/api/v1/users/{id}/avatar\" }\n\nErrors: 400, 413, 415",
+            "description": "Upload avatar (multipart field 'file'; png/jpg, max 2 MB, resized to 256px).\n\nAccess: Bearer\n\nRequest: multipart/form-data\n\nResponse: 200 { \"avatarUrl\": \"/api/v1/users/{id}/avatar\" }\n\nErrors: 400, 413, 415\n503 STORAGE_UNAVAILABLE",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -645,7 +649,7 @@
                 "me"
               ]
             },
-            "description": "Deactivate account (soft). Body must contain password.\n\nAccess: Bearer\n\nRequest: { \"password\": \"...\" }\n\nResponse: 204\n\nErrors: 401, 409 OWNS_PROJECTS (transfer or delete them first)",
+            "description": "Deactivate account (soft). Body must contain password.\n\nAccess: Bearer. Block owners and last active Admin. Revoke sessions and invitations, remove memberships and unassign tasks atomically on deactivation.\n\nRequest: { \"password\": \"...\" }\n\nResponse: 204\n\nErrors: 401, 409 OWNS_PROJECTS (transfer or delete them first)\n409 401, 409 OWNS_PROJECTS (transfer or delete them first) | OWNS_PROJECTS or LAST_ADMIN",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"password\": \"...\"\n}",
@@ -814,7 +818,7 @@
                 "invitations"
               ]
             },
-            "description": "Pending project invitations for my email.\n\nAccess: Bearer\n\nRequest: -\n\nResponse: 200 [ <Invitation> ]\n\nErrors: -"
+            "description": "Pending project invitations for my email.\n\nAccess: Bearer. Match normalized recipient email and bound account.\n\nRequest: -\n\nResponse: 200 [ <Invitation> ]\n\nErrors: -"
           },
           "event": [
             {
@@ -1165,7 +1169,7 @@
                 "status"
               ]
             },
-            "description": "Activate or deactivate. Deactivating revokes sessions.\n\nAccess: Admin\n\nRequest: { \"isActive\": false }\n\nResponse: 200 <AdminUser>\n\nErrors: 403, 404",
+            "description": "Activate or deactivate. Deactivating revokes sessions.\n\nAccess: Admin. Block owners and last active Admin. Revoke sessions and invitations, remove memberships and unassign tasks atomically on deactivation.\n\nRequest: { \"isActive\": false }\n\nResponse: 200 <AdminUser>\n\nErrors: 403, 404\n409 OWNS_PROJECTS or LAST_ADMIN",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"isActive\": false\n}",
@@ -1321,7 +1325,7 @@
                 }
               ]
             },
-            "description": "Every project in the organization with owner and counts, including archived.\n\nAccess: Admin. Query: search, status=active|archived, sort (name|-createdAt|-taskCount), page, pageSize\n\nRequest: -\n\nResponse: 200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <AdminProject>\n\nErrors: 400, 403"
+            "description": "Every project on the platform with owner and counts, including archived.\n\nAccess: Admin. Query: search, status=active|archived, sort (name|-createdAt|-taskCount), page, pageSize\n\nRequest: -\n\nResponse: 200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <AdminProject>\n\nErrors: 400, 403"
           },
           "event": [
             {
@@ -1421,7 +1425,7 @@
                 "jobs"
               ]
             },
-            "description": "State of every background job (hosted service).\n\nAccess: Admin\n\nRequest: -\n\nResponse: 200 [ <JobStatus> ]\n\nErrors: 403"
+            "description": "State of every background job (hosted service).\n\nAccess: Admin. All schedules use UTC. See policy section 9 for deduplication and retries.\n\nRequest: -\n\nResponse: 200 [ <JobStatus> ]\n\nErrors: 403"
           },
           "event": [
             {
@@ -1651,7 +1655,7 @@
                 "projects"
               ]
             },
-            "description": "Create project. Creator becomes Owner. Default columns To Do, In Progress, In Review, Done (Done has isDone=true) are created.\n\nAccess: Bearer\n\nRequest: { \"name\": \"Website Redesign\", \"key\": \"WEB\", \"description\": \"...\", \"color\": \"#2457d6\" }\n\nResponse: 201 <Project> + Location\n\nErrors: 400, 409 KEY_TAKEN",
+            "description": "Create project. Creator becomes Owner. Default columns To Do, In Progress, In Review, Done (Done has isDone=true) are created.\n\nAccess: Bearer. Global immutable key, including archived projects. Create owner and columns atomically.\n\nRequest: { \"name\": \"Website Redesign\", \"key\": \"WEB\", \"description\": \"...\", \"color\": \"#2457d6\" }\n\nResponse: 201 <Project> + Location\n\nErrors: 400, 409 KEY_TAKEN",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Website Redesign\",\n  \"key\": \"WEB\",\n  \"description\": \"...\",\n  \"color\": \"#2457d6\"\n}",
@@ -1669,7 +1673,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "if (pm.response.code === 201) { const j=pm.response.json();pm.collectionVariables.set('projectId',j.id); }"
+                  "if (pm.response.code === 201) { const j=pm.response.json();pm.collectionVariables.set('projectId',j.id); }",
+                  "if ([200,201].includes(pm.response.code)) { const v=pm.response.json().version; if(Number.isInteger(v)) pm.collectionVariables.set('projectVersion',v); }"
                 ]
               }
             }
@@ -1698,7 +1703,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "if ([200,201].includes(pm.response.code)) { const v=pm.response.json().version; if(Number.isInteger(v)) pm.collectionVariables.set('projectVersion',v); }"
                 ]
               }
             }
@@ -1724,10 +1730,10 @@
                 "{{projectId}}"
               ]
             },
-            "description": "Update name, description, color. Key is immutable.\n\nAccess: Owner, Manager\n\nRequest: { \"name\": \"...\", \"description\": \"...\", \"color\": \"#...\" , \"version\": 3 }\n\nResponse: 200 <Project>\n\nErrors: 400, 403, 404, 409 VERSION_CONFLICT",
+            "description": "Update name, description, color. Key is immutable.\n\nAccess: Owner, Manager. Replace editable fields including settings.enforceWip (default false).\n\nRequest: {   \"name\": \"Website Redesign\",   \"description\": \"...\",   \"color\": \"#2457d6\",   \"version\": {{projectVersion}},   \"settings\": {     \"enforceWip\": true   } }\n\nResponse: 200 <Project>\n\nErrors: 400, 403, 404, 409 VERSION_CONFLICT",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"...\",\n  \"description\": \"...\",\n  \"color\": \"#...\",\n  \"version\": {{taskVersion}}\n}",
+              "raw": "{\n  \"name\": \"Website Redesign\",\n  \"description\": \"...\",\n  \"color\": \"#2457d6\",\n  \"version\": {{projectVersion}},\n  \"settings\": {\n    \"enforceWip\": true\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1741,7 +1747,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "if ([200,201].includes(pm.response.code)) { const v=pm.response.json().version; if(Number.isInteger(v)) pm.collectionVariables.set('projectVersion',v); }"
                 ]
               }
             }
@@ -1763,7 +1770,7 @@
                 "archive"
               ]
             },
-            "description": "Make read only.\n\nAccess: Owner\n\nRequest: -\n\nResponse: 200 <Project>\n\nErrors: 403, 409 ALREADY_ARCHIVED"
+            "description": "Make read only.\n\nAccess: Owner or global Admin.\n\nRequest: -\n\nResponse: 200 <Project>\n\nErrors: 403, 409 ALREADY_ARCHIVED"
           },
           "event": [
             {
@@ -1771,7 +1778,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "if ([200,201].includes(pm.response.code)) { const v=pm.response.json().version; if(Number.isInteger(v)) pm.collectionVariables.set('projectVersion',v); }"
                 ]
               }
             }
@@ -1793,7 +1801,7 @@
                 "restore"
               ]
             },
-            "description": "Undo archive.\n\nAccess: Owner\n\nRequest: -\n\nResponse: 200 <Project>\n\nErrors: 403"
+            "description": "Undo archive.\n\nAccess: Owner or global Admin.\n\nRequest: -\n\nResponse: 200 <Project>\n\nErrors: 403"
           },
           "event": [
             {
@@ -1801,7 +1809,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "if ([200,201].includes(pm.response.code)) { const v=pm.response.json().version; if(Number.isInteger(v)) pm.collectionVariables.set('projectVersion',v); }"
                 ]
               }
             }
@@ -1884,7 +1893,7 @@
                 }
               ]
             },
-            "description": "Project activity feed (newest first).\n\nAccess: Member\n\nRequest: Query: type, actorId, from, to, cursor, pageSize\n\nResponse: 200 { items: [<Activity>], nextCursor }\n\nErrors: 403"
+            "description": "Project activity feed (newest first).\n\nAccess: Any project role, including Viewer.\n\nRequest: Query: type, actorId, from, to, cursor, pageSize\n\nResponse: 200 { items: [<Activity>], nextCursor }\n\nErrors: 403"
           },
           "event": [
             {
@@ -1919,7 +1928,7 @@
                 "members"
               ]
             },
-            "description": "List members.\n\nAccess: Member\n\nRequest: -\n\nResponse: 200 [ { \"user\": <UserSummary>, \"role\": \"Manager\", \"joinedAt\": \"...\" } ]\n\nErrors: 403"
+            "description": "List members.\n\nAccess: Any project role, including Viewer.\n\nRequest: -\n\nResponse: 200 [ { \"user\": <UserSummary>, \"role\": \"Manager\", \"joinedAt\": \"...\" } ]\n\nErrors: 403"
           },
           "event": [
             {
@@ -1954,7 +1963,7 @@
                 "invitations"
               ]
             },
-            "description": "Invite by email. Link valid 7 days. If email has an account an in-app notification is created too.\n\nAccess: Owner, Manager\n\nRequest: { \"email\": \"priya@example.com\", \"role\": \"Member\" }\n\nResponse: 201 <Invitation>\n\nErrors: 400, 409 ALREADY_MEMBER | ALREADY_INVITED",
+            "description": "Invite by email. Link valid 7 days. If email has an account an in-app notification is created too.\n\nAccess: Owner or Manager. Managers can target and grant only Member or Viewer. No Owner or self changes.\n\nRequest: { \"email\": \"priya@example.com\", \"role\": \"Member\" }\n\nResponse: 201 <Invitation>\n\nErrors: 400, 409 ALREADY_MEMBER | ALREADY_INVITED\n409 400, 409 ALREADY_MEMBER | ALREADY_INVITED | ACCOUNT_DEACTIVATED, ALREADY_INVITED or ALREADY_MEMBER",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"priya@example.com\",\n  \"role\": \"Member\"\n}",
@@ -2025,7 +2034,7 @@
                 "{{invitationId}}"
               ]
             },
-            "description": "Revoke invitation.\n\nAccess: Owner, Manager\n\nRequest: -\n\nResponse: 204\n\nErrors: 404"
+            "description": "Revoke invitation.\n\nAccess: Owner or Manager. Managers can target and grant only Member or Viewer. No Owner or self changes.\n\nRequest: -\n\nResponse: 204\n\nErrors: 404"
           },
           "event": [
             {
@@ -2055,7 +2064,7 @@
                 "accept"
               ]
             },
-            "description": "Accept (must match signed-in email).\n\nAccess: Bearer\n\nRequest: -\n\nResponse: 200 <Project>\n\nErrors: 403, 404, 410 EXPIRED"
+            "description": "Accept (must match signed-in email).\n\nAccess: Active verified matching recipient only. Single use, expires after seven days.\n\nRequest: -\n\nResponse: 200 <Project>\n\nErrors: 403, 404, 410 EXPIRED\n409 INVITATION_CLOSED or ALREADY_MEMBER on acceptance"
           },
           "event": [
             {
@@ -2085,7 +2094,7 @@
                 "decline"
               ]
             },
-            "description": "Decline.\n\nAccess: Bearer\n\nRequest: -\n\nResponse: 204\n\nErrors: 404"
+            "description": "Decline.\n\nAccess: Active verified matching recipient only. Single use, expires after seven days.\n\nRequest: -\n\nResponse: 204\n\nErrors: 404\n409 INVITATION_CLOSED or ALREADY_MEMBER on acceptance\n410 EXPIRED"
           },
           "event": [
             {
@@ -2121,7 +2130,7 @@
                 "{{userId}}"
               ]
             },
-            "description": "Change role. Cannot change the Owner.\n\nAccess: Owner, Manager (Managers cannot grant Manager)\n\nRequest: { \"role\": \"Viewer\" }\n\nResponse: 200 member\n\nErrors: 400, 403, 404, 409 OWNER_ROLE_FIXED",
+            "description": "Change role. Cannot change the Owner.\n\nAccess: Owner or Manager. Managers can target and grant only Member or Viewer. No Owner or self changes.\n\nRequest: { \"role\": \"Viewer\" }\n\nResponse: 200 member\n\nErrors: 400, 403, 404, 409 OWNER_ROLE_FIXED",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"role\": \"Viewer\"\n}",
@@ -2161,7 +2170,7 @@
                 "{{userId}}"
               ]
             },
-            "description": "Remove member; their tasks become unassigned.\n\nAccess: Owner, Manager\n\nRequest: -\n\nResponse: 204\n\nErrors: 403, 404, 409 OWNER_CANNOT_BE_REMOVED"
+            "description": "Remove member; their tasks become unassigned.\n\nAccess: Owner or Manager. Managers can target and grant only Member or Viewer. No Owner or self changes.\n\nRequest: -\n\nResponse: 204\n\nErrors: 403, 404, 409 OWNER_CANNOT_BE_REMOVED"
           },
           "event": [
             {
@@ -2226,10 +2235,10 @@
                 "transfer-ownership"
               ]
             },
-            "description": "Make another member the Owner.\n\nAccess: Owner\n\nRequest: { \"userId\": \"...\" }\n\nResponse: 200\n\nErrors: 400, 403, 404",
+            "description": "Make another member the Owner.\n\nAccess: Owner or global Admin for audited recovery only. Admin recovery requires reason. Promote an active verified member and demote previous Owner to Manager atomically.\n\nRequest: {   \"userId\": \"{{userId}}\" }\n\nResponse: 200\n\nErrors: 400, 403, 404\n409 OWNER_CHANGED",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": \"...\"\n}",
+              "raw": "{\n  \"userId\": \"{{userId}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2270,7 +2279,7 @@
                 "columns"
               ]
             },
-            "description": "Ordered list.\n\nAccess: Member\n\nRequest: -\n\nResponse: 200 [ <Column> ]\n\nErrors: 403"
+            "description": "Ordered list.\n\nAccess: Any project role, including Viewer.\n\nRequest: -\n\nResponse: 200 [ <Column> ]\n\nErrors: 403"
           },
           "event": [
             {
@@ -2443,7 +2452,7 @@
                 }
               ]
             },
-            "description": "Delete column. Tasks move to 'moveTasksTo' (required if column has tasks).\n\nAccess: Owner, Manager\n\nRequest: Query: moveTasksTo={columnId}\n\nResponse: 204\n\nErrors: 400, 409 LAST_COLUMN"
+            "description": "Delete column. Tasks move to 'moveTasksTo' (required if column has tasks).\n\nAccess: Owner, Manager. Stay in project. Reject net increases above an enforced column limit with 409 WIP_LIMIT.\n\nRequest: Query: moveTasksTo={columnId}\n\nResponse: 204\n\nErrors: 400, 409 LAST_COLUMN\n409 400, 409 LAST_COLUMN | WIP_LIMIT"
           },
           "event": [
             {
@@ -2478,7 +2487,7 @@
                 "labels"
               ]
             },
-            "description": "List labels.\n\nAccess: Member\n\nRequest: -\n\nResponse: 200 [ <Label> ]\n\nErrors: -"
+            "description": "List labels.\n\nAccess: Any project role, including Viewer.\n\nRequest: -\n\nResponse: 200 [ <Label> ]\n\nErrors: -"
           },
           "event": [
             {
@@ -2666,7 +2675,7 @@
                 }
               ]
             },
-            "description": "One call for the whole board: columns with their cards. Supports the same filters as the task list.\n\nAccess: Member\n\nRequest: Query: assigneeId (or 'none'), labelId, priority, search, overdue=true, includeArchived=false\n\nResponse: 200 { \"project\": <Project>, \"columns\": [ { ...<Column>, \"taskCount\": 3, \"tasks\": [<TaskSummary>] } ] }\n\nErrors: 403, 404"
+            "description": "One call for the whole board: columns with their cards. Supports the same filters as the task list.\n\nAccess: Any project role, including Viewer.\n\nRequest: Query: assigneeId (or 'none'), labelId, priority, search, overdue=true, includeArchived=false\n\nResponse: 200 { \"project\": <Project>, \"columns\": [ { ...<Column>, \"taskCount\": 3, \"tasks\": [<TaskSummary>] } ] }\n\nErrors: 403, 404"
           },
           "event": [
             {
@@ -2768,7 +2777,7 @@
                 }
               ]
             },
-            "description": "Flat searchable list.\n\nAccess: Member\n\nRequest: Query: columnId, assigneeId, reporterId, labelId[], priority[], isDone, dueFrom, dueTo, overdue, search, includeArchived, sort (position|dueDate|-createdAt|-updatedAt|priority|key), page, pageSize (default 20, max 100)\n\nResponse: 200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <TaskSummary>\n\nErrors: 400, 403"
+            "description": "Flat searchable list.\n\nAccess: Any project role, including Viewer.\n\nRequest: Query: columnId, assigneeId, reporterId, labelId[], priority[], isDone, dueFrom, dueTo, overdue, search, includeArchived, sort (position|dueDate|-createdAt|-updatedAt|priority|key), page, pageSize (default 20, max 100)\n\nResponse: 200 Paged: { items: [...], page, pageSize, totalCount, totalPages } of <TaskSummary>\n\nErrors: 400, 403"
           },
           "event": [
             {
@@ -2803,10 +2812,10 @@
                 "tasks"
               ]
             },
-            "description": "Create task. Key allocated atomically from project counter (findOneAndUpdate $inc). Placed at bottom of column.\n\nAccess: Owner, Manager, Member\n\nRequest: { \"title\": \"Fix nav bug\", \"columnId\": \"c1\", \"description\": \"...\", \"priority\": \"high\", \"assigneeIds\": [\"u2\"], \"labelIds\": [\"l1\"], \"dueDate\": \"2026-12-20\", \"startDate\": null, \"estimateHours\": 3 }\n\nResponse: 201 <Task> + Location: /tasks/{id}. Emits TaskCreated.\n\nErrors: 400, 403 (Viewer or archived project), 404 column, 409 WIP_LIMIT (only if project setting enforceWip=true)",
+            "description": "Create task. Key allocated atomically from project counter (findOneAndUpdate $inc). Placed at bottom of column.\n\nAccess: Owner, Manager, Member. Only active non-Viewer project members may be assigned. All references must belong to this project. Stay in project. Reject net increases above an enforced column limit with 409 WIP_LIMIT.\n\nRequest: {   \"title\": \"Fix nav bug\",   \"columnId\": \"{{columnId}}\",   \"description\": \"...\",   \"priority\": \"high\",   \"assigneeIds\": [],   \"labelIds\": [],   \"dueDate\": \"2026-12-20\",   \"startDate\": null,   \"estimateHours\": 3 }\n\nResponse: 201 <Task> + Location: /tasks/{id}. Emits TaskCreated.\n\nErrors: 400, 403 (Viewer or archived project), 404 column, 409 WIP_LIMIT (only if project setting enforceWip=true)",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Fix nav bug\",\n  \"columnId\": \"{{columnId}}\",\n  \"description\": \"...\",\n  \"priority\": \"high\",\n  \"assigneeIds\": [\n    \"u2\"\n  ],\n  \"labelIds\": [\n    \"l1\"\n  ],\n  \"dueDate\": \"2026-12-20\",\n  \"startDate\": null,\n  \"estimateHours\": 3\n}",
+              "raw": "{\n  \"title\": \"Fix nav bug\",\n  \"columnId\": \"{{columnId}}\",\n  \"description\": \"...\",\n  \"priority\": \"high\",\n  \"assigneeIds\": [],\n  \"labelIds\": [],\n  \"dueDate\": \"2026-12-20\",\n  \"startDate\": null,\n  \"estimateHours\": 3\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2842,7 +2851,7 @@
                 "{{taskId}}"
               ]
             },
-            "description": "Full task. Returns ETag: \"version\".\n\nAccess: Member\n\nRequest: -\n\nResponse: 200 <Task>\n\nErrors: 403, 404"
+            "description": "Full task. Returns ETag: \"version\".\n\nAccess: Any project role, including Viewer.\n\nRequest: -\n\nResponse: 200 <Task>\n\nErrors: 403, 404"
           },
           "event": [
             {
@@ -2877,7 +2886,7 @@
                 "{{taskId}}"
               ]
             },
-            "description": "Replace editable fields. Version required.\n\nAccess: Owner, Manager, Member\n\nRequest: all editable fields + \"version\": 4\n\nResponse: 200 <Task>. Emits TaskUpdated.\n\nErrors: 400, 403, 404, 409 VERSION_CONFLICT (body includes current task)",
+            "description": "Replace editable fields. Version required.\n\nAccess: Owner, Manager, Member. Only active non-Viewer project members may be assigned. All references must belong to this project.\n\nRequest: all editable fields + \"version\": 4\n\nResponse: 200 <Task>. Emits TaskUpdated.\n\nErrors: 400, 403, 404, 409 VERSION_CONFLICT (body includes current task)",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Fix nav bug\",\n  \"description\": \"...\",\n  \"priority\": \"high\",\n  \"assigneeIds\": [],\n  \"labelIds\": [],\n  \"dueDate\": \"2026-12-20\",\n  \"startDate\": null,\n  \"estimateHours\": 3,\n  \"version\": {{taskVersion}}\n}",
@@ -2894,7 +2903,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "if ([200,201].includes(pm.response.code)) { const v=pm.response.json().version; if(Number.isInteger(v)) pm.collectionVariables.set('taskVersion',v); }"
                 ]
               }
             }
@@ -2920,7 +2930,7 @@
                 "{{taskId}}"
               ]
             },
-            "description": "Partial update (JSON merge patch). Any of: title, description, priority, assigneeIds, labelIds, dueDate, startDate, estimateHours. Version required.\n\nAccess: Owner, Manager, Member\n\nRequest: { \"priority\": \"urgent\", \"dueDate\": null, \"version\": 4 }\n\nResponse: 200 <Task>\n\nErrors: 400, 403, 404, 409",
+            "description": "Partial update (JSON merge patch). Any of: title, description, priority, assigneeIds, labelIds, dueDate, startDate, estimateHours. Version required.\n\nAccess: Owner, Manager, Member. Only active non-Viewer project members may be assigned. All references must belong to this project.\n\nRequest: { \"priority\": \"urgent\", \"dueDate\": null, \"version\": 4 }\n\nResponse: 200 <Task>\n\nErrors: 400, 403, 404, 409",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"priority\": \"urgent\",\n  \"dueDate\": null,\n  \"version\": {{taskVersion}}\n}",
@@ -2937,7 +2947,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "if ([200,201].includes(pm.response.code)) { const v=pm.response.json().version; if(Number.isInteger(v)) pm.collectionVariables.set('taskVersion',v); }"
                 ]
               }
             }
@@ -2964,10 +2975,10 @@
                 "move"
               ]
             },
-            "description": "Move to a column/position. Provide beforeTaskId or afterTaskId (or neither for bottom). Sets/clears completedAt.\n\nAccess: Owner, Manager, Member\n\nRequest: { \"columnId\": \"c2\", \"afterTaskId\": \"t9\", \"version\": 4 }\n\nResponse: 200 <TaskSummary>. Emits TaskMoved.\n\nErrors: 400, 403, 404, 409 VERSION_CONFLICT | WIP_LIMIT",
+            "description": "Move to a column/position. Provide beforeTaskId or afterTaskId (or neither for bottom). Sets/clears completedAt.\n\nAccess: Owner, Manager, Member. Stay in project. Reject net increases above an enforced column limit with 409 WIP_LIMIT.\n\nRequest: {   \"columnId\": \"{{columnId}}\",   \"version\": {{taskVersion}} }\n\nResponse: 200 <TaskSummary>. Emits TaskMoved.\n\nErrors: 400, 403, 404, 409 VERSION_CONFLICT | WIP_LIMIT",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"columnId\": \"{{columnId}}\",\n  \"afterTaskId\": \"t9\",\n  \"version\": {{taskVersion}}\n}",
+              "raw": "{\n  \"columnId\": \"{{columnId}}\",\n  \"version\": {{taskVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2981,7 +2992,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "if ([200,201].includes(pm.response.code)) { const v=pm.response.json().version; if(Number.isInteger(v)) pm.collectionVariables.set('taskVersion',v); }"
                 ]
               }
             }
@@ -3011,7 +3023,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "if ([200,201].includes(pm.response.code)) { const v=pm.response.json().version; if(Number.isInteger(v)) pm.collectionVariables.set('taskVersion',v); }"
                 ]
               }
             }
@@ -3033,7 +3046,7 @@
                 "restore"
               ]
             },
-            "description": "Unarchive.\n\nAccess: Owner, Manager, Member\n\nRequest: -\n\nResponse: 200 <TaskSummary>\n\nErrors: 403, 404"
+            "description": "Unarchive.\n\nAccess: Owner, Manager, Member. Stay in project. Reject net increases above an enforced column limit with 409 WIP_LIMIT.\n\nRequest: -\n\nResponse: 200 <TaskSummary>\n\nErrors: 403, 404"
           },
           "event": [
             {
@@ -3041,7 +3054,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "if ([200,201].includes(pm.response.code)) { const v=pm.response.json().version; if(Number.isInteger(v)) pm.collectionVariables.set('taskVersion',v); }"
                 ]
               }
             }
@@ -3063,7 +3077,7 @@
                 "duplicate"
               ]
             },
-            "description": "Copy with ' (copy)' title; checklist copied unchecked; comments/attachments not copied.\n\nAccess: Owner, Manager, Member\n\nRequest: -\n\nResponse: 201 <Task>\n\nErrors: 403, 404"
+            "description": "Copy with ' (copy)' title; checklist copied unchecked; comments/attachments not copied.\n\nAccess: Owner, Manager, Member. Stay in project. Reject net increases above an enforced column limit with 409 WIP_LIMIT.\n\nRequest: -\n\nResponse: 201 <Task>\n\nErrors: 403, 404"
           },
           "event": [
             {
@@ -3134,7 +3148,7 @@
                 }
               ]
             },
-            "description": "Task history.\n\nAccess: Member\n\nRequest: Query: cursor, pageSize\n\nResponse: 200 { items: [<Activity>], nextCursor }\n\nErrors: 403"
+            "description": "Task history.\n\nAccess: Any project role, including Viewer.\n\nRequest: Query: cursor, pageSize\n\nResponse: 200 { items: [<Activity>], nextCursor }\n\nErrors: 403"
           },
           "event": [
             {
@@ -3402,7 +3416,7 @@
                 }
               ]
             },
-            "description": "List oldest first.\n\nAccess: Member\n\nRequest: Query: cursor, pageSize (default 20, max 50)\n\nResponse: 200 { items: [<Comment>], nextCursor }\n\nErrors: 403, 404"
+            "description": "List oldest first.\n\nAccess: Any project role, including Viewer.\n\nRequest: Query: cursor, pageSize (default 20, max 50)\n\nResponse: 200 { items: [<Comment>], nextCursor }\n\nErrors: 403, 404"
           },
           "event": [
             {
@@ -3481,7 +3495,7 @@
                 "{{commentId}}"
               ]
             },
-            "description": "Edit own comment (sets editedAt).\n\nAccess: Author\n\nRequest: { \"body\": \"...\" }\n\nResponse: 200 <Comment>\n\nErrors: 400, 403, 404",
+            "description": "Edit own comment (sets editedAt).\n\nAccess: Author with current write access.\n\nRequest: { \"body\": \"...\" }\n\nResponse: 200 <Comment>\n\nErrors: 400, 403, 404",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"body\": \"...\"\n}",
@@ -3519,7 +3533,7 @@
                 "{{commentId}}"
               ]
             },
-            "description": "Delete. Author, or Owner/Manager.\n\nAccess: Author, Owner, Manager\n\nRequest: -\n\nResponse: 204\n\nErrors: 403, 404"
+            "description": "Delete. Author, or Owner/Manager.\n\nAccess: Owner, Manager or author with current write access.\n\nRequest: -\n\nResponse: 204\n\nErrors: 403, 404"
           },
           "event": [
             {
@@ -3554,7 +3568,7 @@
                 "attachments"
               ]
             },
-            "description": "List metadata.\n\nAccess: Member\n\nRequest: -\n\nResponse: 200 [ <Attachment> ]\n\nErrors: 403, 404"
+            "description": "List metadata.\n\nAccess: Any project role, including Viewer.\n\nRequest: -\n\nResponse: 200 [ <Attachment> ]\n\nErrors: 403, 404"
           },
           "event": [
             {
@@ -3584,7 +3598,7 @@
                 "attachments"
               ]
             },
-            "description": "Upload (multipart/form-data, field 'file', repeatable).\n\nAccess: Owner, Manager, Member\n\nRequest: multipart/form-data\n\nResponse: 201 [ <Attachment> ]\n\nErrors: 400, 403, 409 ATTACHMENT_LIMIT, 413 TOO_LARGE, 415 TYPE_NOT_ALLOWED",
+            "description": "Upload (multipart/form-data, field 'file', repeatable).\n\nAccess: Owner, Manager, Member\n\nRequest: multipart/form-data\n\nResponse: 201 [ <Attachment> ]\n\nErrors: 400, 403, 409 ATTACHMENT_LIMIT, 413 TOO_LARGE, 415 TYPE_NOT_ALLOWED\n503 STORAGE_UNAVAILABLE",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -3624,7 +3638,7 @@
                 "download"
               ]
             },
-            "description": "Stream the file (Content-Disposition: attachment; supports Range).\n\nAccess: Member\n\nRequest: -\n\nResponse: 200 file stream\n\nErrors: 403, 404"
+            "description": "Stream the file (Content-Disposition: attachment; supports Range).\n\nAccess: Any project role, including Viewer.\n\nRequest: -\n\nResponse: 200 file stream\n\nErrors: 403, 404"
           },
           "event": [
             {
@@ -3653,7 +3667,7 @@
                 "{{attachmentId}}"
               ]
             },
-            "description": "Delete file and metadata.\n\nAccess: Uploader, Owner, Manager\n\nRequest: -\n\nResponse: 204\n\nErrors: 403, 404"
+            "description": "Delete file and metadata.\n\nAccess: Owner, Manager or uploader with current write access.\n\nRequest: -\n\nResponse: 204\n\nErrors: 403, 404"
           },
           "event": [
             {
@@ -3866,7 +3880,7 @@
                 "summary"
               ]
             },
-            "description": "Headline numbers.\n\nAccess: Member\n\nRequest: -\n\nResponse: 200 { \"total\": 7, \"completed\": 1, \"overdue\": 3, \"completionRate\": 0.14, \"avgCycleTimeDays\": 4.2 }\n\nErrors: 403"
+            "description": "Headline numbers.\n\nAccess: Any project role, including Viewer.\n\nRequest: -\n\nResponse: 200 { \"total\": 7, \"completed\": 1, \"overdue\": 3, \"completionRate\": 0.14, \"avgCycleTimeDays\": 4.2 }\n\nErrors: 403"
           },
           "event": [
             {
@@ -3897,7 +3911,7 @@
                 "tasks-by-status"
               ]
             },
-            "description": "Count per column.\n\nAccess: Member\n\nRequest: -\n\nResponse: 200 [ { \"columnId\": \"c1\", \"name\": \"To Do\", \"count\": 2 } ]\n\nErrors: 403"
+            "description": "Count per column.\n\nAccess: Any project role, including Viewer.\n\nRequest: -\n\nResponse: 200 [ { \"columnId\": \"c1\", \"name\": \"To Do\", \"count\": 2 } ]\n\nErrors: 403"
           },
           "event": [
             {
@@ -3928,7 +3942,7 @@
                 "tasks-by-assignee"
               ]
             },
-            "description": "Count per assignee incl. unassigned.\n\nAccess: Member\n\nRequest: -\n\nResponse: 200 [ { \"userId\": \"u2\", \"displayName\": \"Sam Rivera\", \"open\": 2, \"done\": 0 } ]\n\nErrors: 403"
+            "description": "Count per assignee incl. unassigned.\n\nAccess: Any project role, including Viewer.\n\nRequest: -\n\nResponse: 200 [ { \"userId\": \"u2\", \"displayName\": \"Sam Rivera\", \"open\": 2, \"done\": 0 } ]\n\nErrors: 403"
           },
           "event": [
             {
@@ -3959,7 +3973,7 @@
                 "tasks-by-priority"
               ]
             },
-            "description": "Count per priority.\n\nAccess: Member\n\nRequest: -\n\nResponse: 200 [ { \"priority\": \"high\", \"count\": 2 } ]\n\nErrors: 403"
+            "description": "Count per priority.\n\nAccess: Any project role, including Viewer.\n\nRequest: -\n\nResponse: 200 [ { \"priority\": \"high\", \"count\": 2 } ]\n\nErrors: 403"
           },
           "event": [
             {
@@ -3997,7 +4011,7 @@
                 }
               ]
             },
-            "description": "Cumulative completed per day.\n\nAccess: Member\n\nRequest: Query: days (7-90, default 14)\n\nResponse: 200 [ { \"date\": \"2026-12-01\", \"completed\": 2, \"created\": 4 } ]\n\nErrors: 400"
+            "description": "Cumulative completed per day.\n\nAccess: Any project role, including Viewer.\n\nRequest: Query: days (7-90, default 14)\n\nResponse: 200 [ { \"date\": \"2026-12-01\", \"completed\": 2, \"created\": 4 } ]\n\nErrors: 400"
           },
           "event": [
             {
@@ -4035,7 +4049,7 @@
                 }
               ]
             },
-            "description": "Overdue list, most overdue first.\n\nAccess: Member\n\nRequest: Query: limit (max 50)\n\nResponse: 200 [ <TaskSummary> ]\n\nErrors: 403"
+            "description": "Overdue list, most overdue first.\n\nAccess: Any project role, including Viewer.\n\nRequest: Query: limit (max 50)\n\nResponse: 200 [ <TaskSummary> ]\n\nErrors: 403"
           },
           "event": [
             {
