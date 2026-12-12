@@ -7,3 +7,5 @@ Keep .NET 10 controllers thin. Domain owns business rules. Application coordinat
 Check docs/TaskForge-openapi.yaml and docs/TaskForge-API-Spec.pdf before changing endpoints. Review project access, concurrency and error contracts. Cite the affected path and failing behavior for each review finding. Build with `dotnet build TaskForge.slnx` and report tests actually run.
 
 Use plan-endpoint for route design and review-architecture for dependency reviews.
+
+Prefer folders within the current project until a split serves a concrete purpose. In reviews, check for persistence attributes in Domain, rules confined to endpoints and handlers duplicating transitions that belong on entities.
